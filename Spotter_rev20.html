@@ -1,0 +1,1873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Spotter</title>
+<link rel="manifest" href="manifest.json">
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&family=Saira+Stencil+One&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1a1f14;--panel:#242a1c;--line:#3a4330;--ink:#ece6cf;--dim:#a9a58c;--acc:#ff7a1a;--ok:#a8d46f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button{font:600 15px Barlow,system-ui,sans-serif;color:var(--ink);background:#323a27;border:1px solid #4b5539;border-radius:10px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+button:hover:not(:disabled){background:#3b4530}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{background:#4a5634;border-color:#8a9a5c}
+.fire{background:var(--acc);color:#1d1205;border-color:var(--acc)}
+.fire:hover:not(:disabled){background:#ff9040}
+.dim{color:var(--dim)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+:root{--bg:#141914;--panel:#222a23;--line:#414b40;--ink:#eeeade;--dim:#b1b7a9;--acc:#e9a45c;--ok:#a8d46f}
+body{background:radial-gradient(ellipse at 20% 0%,#303a2e 0%,#141914 65%);min-height:100vh}
+header{padding-top:20px;padding-bottom:18px}h1{letter-spacing:2px;text-transform:uppercase}.sub{letter-spacing:.4px}
+.panel,.view{box-shadow:0 12px 30px #0005;border-radius:12px}.panel{background:linear-gradient(145deg,#29332a,#1d251f)}
+button{background:linear-gradient(#394438,#2a332a);border-color:#515e4d;box-shadow:0 2px 3px #0003;border-radius:7px}button.fire{background:linear-gradient(#efb477,#d68d45);color:#21170d;border-color:#efb477}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:1.2px}.stats{padding:12px 8px}#log{background:#141b16;border:1px solid #354136}.result{backdrop-filter:blur(4px)}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1240px;margin:auto;padding:14px 16px 10px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+h1{font-size:40px;letter-spacing:.5px}
+h1 span{color:var(--acc)}
+.sub{color:var(--dim);font-size:15px}
+.hb{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<header>
+  <div>
+    <h1>Spot<span>ter</span></h1>
+    <div class="sub">Artillery spotting range · Mission <span id="mn">1</span></div>
+  </div>
+  <div class="hb">
+    <select id="theme" aria-label="Look"><option value="standard">Look: Standard</option><option value="rugged">Look: Field handheld</option><option value="phosphor">Look: Phosphor terminal</option><option value="desert">Look: Desert tablet</option></select>
+    <button id="mode" title="Easy adds a rangefinder, a marker panel on the target and impact reports">Easy</button>
+    <button id="fsBtn" title="Full-screen landscape mode">Full screen</button>
+    <button id="snd">Sound on</button>
+    <button id="gyro" title="Use phone tilt to look around">Gyro off</button>
+    <label id="gyroSensWrap" style="display:none;align-items:center;gap:6px;font-size:13px;color:var(--dim)">Sens <input id="gyroSens" type="range" min="1" max="20" value="6" style="width:80px"></label>
+    <button id="new">New mission</button>
+  </div>
+</header>
+
+<style>
+main{max-width:1240px;margin:auto;padding:0 16px 28px;display:grid;gap:14px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start}}
+.view{position:relative;display:block;width:100%;min-height:260px;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--line)}
+#cv{display:block;width:100%;height:min(70vh,75vw);min-height:260px;max-height:70vh;aspect-ratio:4/3;touch-action:none;cursor:grab;background:#7fa3bb}
+#cv:active{cursor:grabbing}
+.result{position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;padding:20px;background:rgba(18,22,12,.84)}
+.result[hidden]{display:none}
+.result h2{font-size:44px}
+.result .big{font-size:30px;color:var(--acc)}
+.result p{margin:0}
+.stats{display:flex;flex-wrap:wrap;gap:4px 20px;padding:10px 2px 0;color:var(--dim);font-size:15px}
+.stats b{color:var(--ink)}
+#wa{width:14px;height:14px;vertical-align:-2px;color:var(--acc)}
+</style>
+<main>
+<section>
+  <div class="bezel">
+  <div class="view">
+    <canvas id="cv" aria-label="Range view. Drag to look around."></canvas>
+    <div id="result" class="result" hidden>
+      <h2 id="rt"></h2>
+      <p id="rs" class="big"></p>
+      <p id="rd" class="dim"></p>
+      <div><button id="next" class="fire">Next mission</button></div>
+    </div>
+    <div id="ticker" class="ticker" aria-hidden="true"></div>
+    <div id="mapWrap" class="mapw" hidden>
+      <canvas id="mapc" aria-label="Range map. Drag to pan, scroll or use the buttons to zoom, tap to place a pin."></canvas>
+      <div class="mapbar">
+        <span id="mapInfo" class="mapchip"></span>
+        <span class="mapbtns"><button id="mzIn" aria-label="Zoom in">+</button><button id="mzOut" aria-label="Zoom out">−</button><button id="mapClose">Close</button></span>
+      </div>
+      <div id="pinInfo" class="mapchip pininfo" hidden></div>
+    </div>
+  </div>
+  </div>
+  <div class="stats">
+    <span>Wind <b><svg id="wa" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 0 12 7H8.3V14H5.7V7H2Z" fill="currentColor"/></svg> <span id="ws">0</span> m/s</b></span>
+    <span>Spotting rounds <b id="rounds">0/8</b></span>
+    <span>Time <b id="clk">0:00</b></span>
+    <span>Best <b id="best">—</b></span>
+  </div>
+</section>
+
+<style>
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:14px}
+.panel>p{margin:0;font-size:15px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lbl{font-size:13px;color:var(--dim);margin-bottom:6px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#pd{display:grid;place-content:center;text-align:center;font-weight:600;font-size:14px;line-height:1.25;border:1px dashed #4b5539;border-radius:10px;min-height:44px}
+#log{list-style:none;margin:0;padding:10px 12px;font-size:14px;display:grid;gap:5px;background:#1b2015;border-radius:10px;min-height:96px;max-height:260px;overflow:auto}
+#log li b{margin-right:4px}
+#log .you b{color:var(--acc)}
+#log .bat b{color:#d6dca8}
+#log .ro b{color:var(--ok)}
+#log .sys{color:var(--dim)}
+#log .radio b{color:#9fc4d7}
+#cff{width:100%}
+#mapBtn{width:100%}
+.ticker{position:absolute;left:50%;top:28px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);background:rgba(18,24,18,.86);color:var(--ink);border-radius:7px;padding:5px 10px;font-size:14px;line-height:1.3;text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
+.ticker.on{opacity:1}
+.ticker b{margin-right:5px}
+.ticker.ro b{color:var(--ok)}.ticker.bat b{color:#d6dca8}.ticker.radio b{color:#9fc4d7}.ticker.you b{color:var(--acc)}.ticker.sys b{color:var(--dim)}
+/* Phones: keep the range view pinned while the controls scroll beneath it */
+@media (max-width:899px){
+  main>section:not(.panel){position:sticky;top:0;z-index:5;background:var(--bg);margin:0 -16px;padding:6px 16px 6px;box-shadow:0 10px 14px -10px #000c}
+  #cv{height:min(46svh,78vw);min-height:220px}
+  .stats{padding:6px 2px 0;font-size:14px;gap:2px 14px}
+  .ticker{font-size:12.5px;padding:4px 8px;top:26px}
+}
+/* Phones held sideways: view on the left, controls scroll on the right */
+@media (max-width:899px) and (orientation:landscape) and (max-height:540px){
+  header{padding-top:6px;padding-bottom:6px}h1{font-size:28px}
+  main{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start}
+  main>section:not(.panel){margin:0;padding:6px 0 0;box-shadow:none}
+  #cv{height:calc(100svh - 52px);min-height:0;max-height:none}
+}
+.seg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px}
+#gridBox[hidden],#polarBox[hidden]{display:none}
+.mapw{position:absolute;inset:0;background:#d6cfa8}
+.mapw[hidden]{display:none}
+#mapc{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.mapbar{position:absolute;left:8px;right:8px;top:8px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:6px;pointer-events:none}
+.mapbar>*{pointer-events:auto}
+.mapbtns{display:flex;gap:6px}
+.mapbtns button{min-width:44px}
+.mapchip{background:rgba(20,26,20,.86);color:var(--ink);border-radius:7px;padding:6px 10px;font-size:13px;line-height:1.35}
+.pininfo{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px)}
+.pininfo b{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:17px;letter-spacing:.5px;color:var(--acc)}
+.fld{display:grid;gap:4px;font-size:13px;color:var(--dim)}
+.fld input{width:100%;min-height:44px;padding:0 10px;border-radius:7px;background:#141b16;color:var(--ink);border:1px solid #515e4d;font:600 18px "Barlow Condensed",Barlow,system-ui,sans-serif;letter-spacing:1px}
+.fld input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.fld input:disabled{opacity:.55}
+.fld input[aria-invalid=true]{border-color:#d0634a}
+details{font-size:14px;color:var(--dim)}
+summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:28px}
+details ol{padding-left:20px;margin:6px 0}
+</style>
+
+<style>
+/* Full-screen landscape mode for mobile */
+#fsOverlay{position:fixed;inset:0;z-index:40;pointer-events:none}
+#fsOverlay:not([hidden]){display:block}
+body.fs{overflow:hidden}
+body.fs header,body.fs main>section.panel{display:none}
+body.fs .view{position:fixed;inset:0;z-index:30;border-radius:0;max-height:none;height:100vh;width:100vw}
+body.fs #cv{height:100vh;width:100vw;max-height:none}
+.fsTabs{position:fixed;bottom:0;left:0;right:0;transform:none;display:flex;flex-direction:row;justify-content:center;gap:6px;z-index:45;pointer-events:auto;padding:6px 8px;background:rgba(18,22,16,.35)}
+.fsTabs button{writing-mode:horizontal-tb;min-height:36px;min-width:56px;padding:4px 10px;border-radius:6px;font:600 13px Barlow,system-ui,sans-serif;background:rgba(28,34,24,.92);color:var(--ink);border:1px solid #4b5539}
+.fsTabs button[aria-pressed=true]{background:var(--acc);color:#21170d}
+.fsPanel{position:fixed;left:12px;top:50%;transform:translateY(-50%);width:min(260px,55vw);max-height:70vh;overflow:auto;background:rgba(22,28,20,.82);border:1px solid rgba(75,85,57,.7);border-radius:8px;padding:8px;z-index:44;pointer-events:auto;display:grid;gap:6px;backdrop-filter:blur(2px)}
+.fsPanel[hidden]{display:none}
+#fsOverlay .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#fsOverlay .seg,#fsOverlay .seg2{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+#fsOverlay .row{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#fsOverlay button,#fsOverlay select,#fsOverlay input{min-height:34px;font:600 13px Barlow,system-ui,sans-serif}
+#fsOverlay .fld{font-size:12px}
+#fsOverlay .fld input{min-height:34px;padding:0 6px;font-size:16px}
+#fsKeyWrap{position:fixed;right:8px;bottom:96px;z-index:45;pointer-events:auto;display:flex;flex-direction:column;align-items:flex-end}
+#fsKeyToggle{writing-mode:horizontal-tb;min-height:36px;min-width:48px;padding:4px 8px;border-radius:6px;font:600 13px Barlow,system-ui,sans-serif;background:rgba(28,34,24,.92);color:var(--ink);border:1px solid #4b5539}
+#fsKeypad{background:rgba(22,28,20,.82);border:1px solid rgba(75,85,57,.7);border-radius:8px;padding:6px;margin-bottom:4px;backdrop-filter:blur(2px)}
+#fsKeypad[hidden]{display:none}
+.kpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.kpGrid button{min-width:40px;min-height:36px;font:600 16px Barlow,system-ui,sans-serif;background:#323a27;color:var(--ink);border:1px solid #4b5539;border-radius:6px}
+#fsBottom{position:fixed;bottom:44px;left:0;right:0;height:40px;display:flex;justify-content:center;gap:8px;align-items:center;z-index:46;pointer-events:auto;background:transparent}
+#fsBottom button{min-height:36px;min-width:72px;font:600 13px Barlow,system-ui,sans-serif;background:rgba(28,34,24,.92);color:var(--ink);border:1px solid #4b5539;border-radius:6px}
+#fsMapBtn{position:fixed;top:8px;right:8px;z-index:46;pointer-events:auto;min-height:36px;min-width:56px;font:600 13px Barlow,system-ui,sans-serif;background:rgba(28,34,24,.92);color:var(--ink);border:1px solid #4b5539;border-radius:6px}
+#fsCompass{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:47;pointer-events:auto;background:transparent;border:none;padding:0;display:grid;place-items:center;gap:2px}
+#fsCompass[hidden]{display:none}
+#fsCompass canvas{width:140px;height:200px}
+#fsCompass button{min-height:32px;font:600 13px Barlow,system-ui,sans-serif}
+</style>
+<section class="panel">
+  <div><div class="lbl">Mission type</div><select id="missionType" aria-label="Mission type" style="width:100%;min-height:44px;padding:0 10px;border-radius:10px;background:#323a27;color:var(--ink);border:1px solid #4b5539;font:600 15px Barlow,system-ui,sans-serif"><option value="he">High explosive</option><option value="smoke">Smoke screen</option><option value="illum">Illumination</option><option value="mark">Area marking</option><option value="multi">Multiple targets</option><option value="wave">Wave (sector)</option></select></div>
+  <div><div class="lbl">Target</div><select id="targetType" aria-label="Target type" style="width:100%;min-height:44px;padding:0 10px;border-radius:10px;background:#323a27;color:var(--ink);border:1px solid #4b5539;font:600 15px Barlow,system-ui,sans-serif"><option value="random">Random</option><option value="tank">Tank</option><option value="tracked">Tracked armored vehicle</option><option value="wheeled">Wheeled armored vehicle</option><option value="cargo">Cargo truck</option><option value="camp">Encampment</option><option value="inf1">Infantry — individual</option><option value="inf5">Infantry — small group</option><option value="inf12">Infantry — large group</option></select></div>
+  <div><div class="lbl">Terrain</div><select id="terrain" aria-label="Terrain" style="width:100%;min-height:44px;padding:0 10px;border-radius:10px;background:#323a27;color:var(--ink);border:1px solid #4b5539;font:600 15px Barlow,system-ui,sans-serif"><option value="woodland">Woodland</option><option value="desert">Desert</option><option value="arctic">Arctic</option><option value="urban">Urban</option><option value="random">Random</option></select></div>
+  <p id="brief"></p>
+  <div class="row">
+    <button id="bino" aria-pressed="false">Raise binoculars</button>
+    <button id="mark">Take reading</button>
+  </div>
+  <button id="mapBtn" aria-pressed="false">Open map (G)</button>
+  <div>
+    <div class="lbl">Target location</div>
+    <div class="seg2" role="group" aria-label="Location format">
+      <button data-loc="polar">Direction + distance</button>
+      <button data-loc="grid">Grid</button>
+      <button data-loc="shift">Shift from KP</button>
+    </div>
+    <div class="row" id="polarBox">
+      <label class="fld"><span>Direction (mils)</span><input id="dirIn" type="text" inputmode="numeric" autocomplete="off" placeholder="0–6399" maxlength="5"></label>
+      <label class="fld"><span>Distance (m)</span><input id="disIn" type="text" inputmode="numeric" autocomplete="off" placeholder="100–3000" maxlength="5"></label>
+    </div>
+    <div id="gridBox" hidden>
+      <label class="fld"><span>Grid (6, 8 or 10 digits)</span><input id="gridIn" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 4412 2295" maxlength="13"></label>
+    </div>
+    <div id="shiftBox" hidden>
+      <div class="row">
+        <label class="fld"><span>Left / Right (m)</span><input id="kpLr" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 150 or -80" maxlength="6"></label>
+        <label class="fld"><span>Add / Drop (m)</span><input id="kpAd" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 200 or -100" maxlength="6"></label>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button id="setKpPin" type="button">Use map pin as KP</button>
+        <button id="setKpSplash" type="button">Use last splash as KP</button>
+      </div>
+      <p id="kpStatus" style="margin:6px 0 0;font-size:13px;color:var(--dim)">No known point set. Drop a map pin or fire a spotting round first.</p>
+    </div>
+  </div>
+  <button id="cff">Transmit 6-line call for fire</button>
+  <div>
+    <div class="lbl">Adjustment step</div>
+    <div class="seg">
+      <button data-step="25">25 m</button>
+      <button data-step="50">50 m</button>
+      <button data-step="100">100 m</button>
+    </div>
+  </div>
+  <div>
+    <div class="lbl">Fire for effect — rounds</div>
+    <div class="seg" id="salvoSeg">
+      <button data-salvo="2">2</button>
+      <button data-salvo="4">4</button>
+      <button data-salvo="6">6</button>
+    </div>
+  </div>
+  <div class="pad">
+    <span></span><button id="far">▲ Add</button><span></span>
+    <button id="left">◀ Left</button><div id="pd"></div><button id="right">Right ▶</button>
+    <button id="clr">Clear</button><button id="near">▼ Drop</button><span></span>
+  </div>
+  <div class="row">
+    <button id="send">Send spotting round</button>
+    <button id="ffe" class="fire">Fire for effect</button>
+  </div>
+  <ol id="log" aria-live="polite"></ol>
+  <details>
+    <summary>How to play</summary>
+    <ol>
+      <li>Drag the view to scan the range. Raise the binoculars (B, double-tap or scroll) for an 8× view with a calibrated M22 reticle (5 mil small / 10 mil large ticks).</li>
+      <li>Put the reticle centre on the target and press Take reading (M). The bearing in mils is shown at the top right of the view (Easy also gives the range).</li>
+      <li>Open the map (G) to estimate distance: match the target's position to the road and landmarks, tap the map to drop a pin, and read its grid, direction and distance. Your last reading is drawn as a dashed line from your position (OP).</li>
+      <li>Choose Direction + distance, Grid, or Shift from a known point (set the KP from a map pin or the last splash), then transmit the call for fire.</li>
+      <li>Send a spotting round (Enter). White smoke shows where it hit. On illumination missions this fires a single parachute flare that drifts with the wind — you can skip it and fire for effect immediately if you prefer.</li>
+      <li>Judge the miss. Use the reticle ticks for left and right. For short or long, check whether the smoke (or flare light) is in front of or behind the target. Flares drift with the wind after deploy.</li>
+      <li>Queue an adjustment with the pad (arrow keys) and send another round. Choose how many rounds go in the fire-for-effect salvo (2 / 4 / 6), then fire (F). For illumination, a win is any flare whose light covers the target.</li>
+    </ol>
+    Fewer rounds and less time earn a higher score. Easy mode adds a rangefinder, an orange marker panel on the target and impact reports. Hard mode leaves it all to your eyes. WASD also pans the view.
+  </details>
+  <details>
+    <summary>Range cheat sheet (mil-relation)</summary>
+    <p style="margin:6px 0 4px">Range (m) ≈ <b>target size (m) × 1000 ÷ mils</b></p>
+    <p style="margin:0 0 6px;font-size:13px">Measure the target’s width or height with the M22 reticle (small tick = 5 mil, large = 10 mil), then apply the formula.</p>
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead><tr style="text-align:left;border-bottom:1px solid #4b5539"><th style="padding:3px 4px">Target</th><th>Front / Rear</th><th>Side</th></tr></thead>
+      <tbody>
+        <tr><td style="padding:2px 4px">Tank</td><td>3.6 m</td><td>9.5 m</td></tr>
+        <tr><td style="padding:2px 4px">Tracked armored vehicle</td><td>3.2 m</td><td>8.5 m</td></tr>
+        <tr><td style="padding:2px 4px">Wheeled armored vehicle</td><td>2.9 m</td><td>8 m</td></tr>
+        <tr><td style="padding:2px 4px">Cargo truck</td><td>2.5 m</td><td>8 m</td></tr>
+        <tr><td style="padding:2px 4px">Encampment</td><td colspan="2">22 m overall</td></tr>
+        <tr><td style="padding:2px 4px">Individual soldier</td><td colspan="2">1.8 m tall × 0.5 m wide</td></tr>
+      </tbody>
+    </table>
+    <p style="margin:6px 0 0;font-size:13px">Example: a tank seen side-on that spans 10 mils is roughly 950 m away (9.5 × 1000 ÷ 10). A standing soldier 1.8 m tall that spans 2 mils is about 900 m away.</p>
+  </details>
+</section>
+</main>
+
+<!-- Full-screen landscape mode (mobile) -->
+<div id="fsOverlay" hidden>
+  <div class="fsTabs">
+    <button data-tab="adj" title="Adjustments">Adj</button>
+    <button data-tab="cff" title="Call for fire">CFF</button>
+    <button data-tab="set" title="Settings">Set</button>
+  </div>
+  <div id="fsKeyWrap">
+    <div id="fsKeypad" hidden>
+      <div class="kpGrid">
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button data-k="-">−</button><button data-k="0">0</button><button data-k="bk">⌫</button>
+      </div>
+    </div>
+    <button id="fsKeyToggle" title="Number pad">123</button>
+  </div>
+  <button id="fsMapBtn">Map</button>
+  <div id="fsBottom">
+    <button id="fsBinoBtn">Binoculars</button>
+    <button id="fsCompBtn">Compass</button>
+  </div>
+  <div id="fsCompass" hidden>
+    <canvas id="fsCompCv" width="140" height="200"></canvas>
+    <div id="fsCompTxt" style="font:600 14px Barlow,system-ui,sans-serif;color:var(--ink)">— mils</div>
+    <button id="fsCompClose">Close</button>
+  </div>
+  <div id="fsPanels">
+    <div id="fsAdj" class="fsPanel" hidden>
+      <div class="lbl">Adjustment step</div>
+      <div class="seg" id="fsStep"></div>
+      <div class="lbl" style="margin-top:8px">Fire for effect — rounds</div>
+      <div class="seg" id="fsSalvo"></div>
+      <div class="pad" style="margin-top:10px">
+        <span></span><button id="fsFar">▲ Add</button><span></span>
+        <button id="fsLeft">◀ Left</button><div id="fsPd"></div><button id="fsRight">Right ▶</button>
+        <span></span><button id="fsNear">▼ Drop</button><span></span>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="fsSend">Send spotting round</button>
+        <button id="fsFfe">Fire for effect</button>
+      </div>
+    </div>
+    <div id="fsCff" class="fsPanel" hidden>
+      <div class="lbl">Target location</div>
+      <div class="seg2" id="fsLoc">
+        <button data-fsloc="polar">Dir + dist</button>
+        <button data-fsloc="grid">Grid</button>
+        <button data-fsloc="shift">Shift KP</button>
+      </div>
+      <div id="fsPolar" class="row">
+        <label class="fld"><span>Direction (mils)</span><input id="fsDir" type="text" inputmode="none" readonly placeholder="0–6399" maxlength="5"></label>
+        <label class="fld"><span>Distance (m)</span><input id="fsDis" type="text" inputmode="none" readonly placeholder="100–3000" maxlength="5"></label>
+      </div>
+      <div id="fsGrid" hidden>
+        <label class="fld"><span>Grid (6/8/10 digits)</span><input id="fsGridIn" type="text" inputmode="none" readonly placeholder="e.g. 4412 2295" maxlength="13"></label>
+      </div>
+      <div id="fsShift" hidden>
+        <div class="row">
+          <label class="fld"><span>Left / Right (m)</span><input id="fsKpLr" type="text" inputmode="none" readonly placeholder="150 or -80" maxlength="6"></label>
+          <label class="fld"><span>Add / Drop (m)</span><input id="fsKpAd" type="text" inputmode="none" readonly placeholder="200 or -100" maxlength="6"></label>
+        </div>
+        <div class="row" style="margin-top:4px">
+          <button id="fsSetKpPin" type="button">Pin as KP</button>
+          <button id="fsSetKpSplash" type="button">Splash as KP</button>
+        </div>
+        <p id="fsKpStatus" style="margin:4px 0 0;font-size:12px;color:var(--dim)">No known point set.</p>
+      </div>
+      <button id="fsCffBtn" style="margin-top:6px">Transmit call for fire</button>
+      <div class="row" style="margin-top:6px">
+        <button id="fsBino">Binoculars</button>
+        <button id="fsMark">Take reading</button>
+      </div>
+      <button id="fsMap" style="margin-top:4px">Map</button>
+    </div>
+    <div id="fsSet" class="fsPanel" hidden>
+      <div class="lbl">Mission type</div>
+      <select id="fsMission" style="width:100%;min-height:40px"></select>
+      <div class="lbl" style="margin-top:8px">Target</div>
+      <select id="fsTarget" style="width:100%;min-height:40px"></select>
+      <div class="lbl" style="margin-top:8px">Terrain</div>
+      <select id="fsTerrain" style="width:100%;min-height:40px"></select>
+      <div class="lbl" style="margin-top:8px">Theme</div>
+      <select id="fsTheme" style="width:100%;min-height:40px"></select>
+      <div class="row" style="margin-top:10px">
+        <button id="fsMode">Mode</button>
+        <button id="fsSnd">Sound</button>
+        <button id="fsGyro">Gyro</button>
+      </div>
+      <label id="fsGyroSensWrap" style="display:none;align-items:center;gap:6px;font-size:13px;color:var(--dim);margin-top:6px">Sens <input id="fsGyroSens" type="range" min="1" max="20" value="6" style="width:100px"></label>
+      <button id="fsNew" style="margin-top:8px">New mission</button>
+    </div>
+  </div>
+</div>
+
+<style>
+/* ================= Looks ================= */
+#theme{font:600 15px Barlow,system-ui,sans-serif;color:var(--ink);background:linear-gradient(#394438,#2a332a);border:1px solid #515e4d;border-radius:7px;min-height:44px;padding:0 10px;cursor:pointer}
+.bezel{position:relative}
+
+/* ---------- shared: rugged device housings (Field handheld, Desert tablet) ---------- */
+body:is([data-theme=rugged],[data-theme=desert]){
+  --screw-a:radial-gradient(circle at 14px 14px,var(--screw) 0 4px,#0007 4.6px 6px,transparent 6.5px);
+  --screw-b:radial-gradient(circle at calc(100% - 14px) 14px,var(--screw) 0 4px,#0007 4.6px 6px,transparent 6.5px);
+  --screw-c:radial-gradient(circle at 14px calc(100% - 14px),var(--screw) 0 4px,#0007 4.6px 6px,transparent 6.5px);
+  --screw-d:radial-gradient(circle at calc(100% - 14px) calc(100% - 14px),var(--screw) 0 4px,#0007 4.6px 6px,transparent 6.5px);
+  --housing:var(--screw-a),var(--screw-b),var(--screw-c),var(--screw-d),
+    repeating-linear-gradient(115deg,#ffffff05 0 2px,#0000 2px 5px),linear-gradient(160deg,var(--house1),var(--house2));
+}
+body:is([data-theme=rugged],[data-theme=desert]) h1{font-family:"Saira Stencil One","Barlow Condensed",sans-serif;font-weight:400;letter-spacing:3px}
+body:is([data-theme=rugged],[data-theme=desert]) .bezel{padding:30px 20px 20px;border-radius:22px;background:var(--housing);border:1px solid #000a;
+  box-shadow:inset 0 2px 0 #ffffff30,inset 0 -4px 0 #0006,0 16px 34px #0008}
+body:is([data-theme=rugged],[data-theme=desert]) .bezel::before{position:absolute;top:9px;left:34px;font:400 12px/1 "Share Tech Mono",monospace;letter-spacing:2.5px;color:var(--silk);opacity:.9}
+body:is([data-theme=rugged],[data-theme=desert]) .bezel::after{content:'';position:absolute;top:9px;right:34px;width:9px;height:9px;border-radius:50%;background:#78ff5e;box-shadow:0 0 7px #78ff5e,inset 0 -1px 2px #0006}
+body[data-theme=rugged] .bezel::before{content:'SPOTTER OPTIC · MK II'}
+body[data-theme=desert] .bezel::before{content:'FIRE SUPPORT TABLET · FST-4'}
+body:is([data-theme=rugged],[data-theme=desert]) .view{border:3px solid #080907;border-radius:9px;box-shadow:0 0 0 2px #ffffff14}
+body:is([data-theme=rugged],[data-theme=desert]) .view::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:6px;
+  background:linear-gradient(150deg,#ffffff1c 0%,#ffffff05 30%,transparent 45%),repeating-linear-gradient(0deg,#0000 0 2px,#0000000d 2px 3px);
+  box-shadow:inset 0 0 26px #000b}
+body:is([data-theme=rugged],[data-theme=desert]) .panel{position:relative;background:var(--housing);border:1px solid #000a;border-radius:20px;padding:30px 18px 20px;
+  box-shadow:inset 0 2px 0 #ffffff30,inset 0 -4px 0 #0006,0 16px 34px #0008;color:var(--ink)}
+body:is([data-theme=rugged],[data-theme=desert]) .panel::before{position:absolute;top:10px;left:34px;font:400 12px/1 "Share Tech Mono",monospace;letter-spacing:2.5px;color:var(--silk);opacity:.9}
+body[data-theme=rugged] .panel::before{content:'CONTROL UNIT · CU-2'}
+body[data-theme=desert] .panel::before{content:'MISSION CONTROLS'}
+body:is([data-theme=rugged],[data-theme=desert]) .lbl{color:var(--silk);font:400 12px "Share Tech Mono",monospace;letter-spacing:2px;opacity:.9}
+body:is([data-theme=rugged],[data-theme=desert]) .fld span{color:var(--silk);font-family:"Share Tech Mono",monospace;letter-spacing:1px}
+/* rubber keys */
+body:is([data-theme=rugged],[data-theme=desert]) button{font:700 14px "Barlow Condensed",Barlow,sans-serif;text-transform:uppercase;letter-spacing:1.2px;color:var(--keyink);
+  background:linear-gradient(#ffffff14,#0000 45%),linear-gradient(var(--key1),var(--key2));border:1px solid var(--keyedge);border-radius:10px;
+  box-shadow:0 4px 0 var(--keyedge),0 6px 9px #0007,inset 0 1px 0 #ffffff2a;transition:transform .05s,box-shadow .05s}
+body:is([data-theme=rugged],[data-theme=desert]) button:hover:not(:disabled){background:linear-gradient(#ffffff1e,#0000 45%),linear-gradient(var(--key1),var(--key2))}
+body:is([data-theme=rugged],[data-theme=desert]) button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--keyedge),0 2px 3px #0007,inset 0 1px 0 #ffffff1a}
+body:is([data-theme=rugged],[data-theme=desert]) button[aria-pressed=true]{color:var(--lit);text-shadow:0 0 7px var(--lit);box-shadow:0 2px 0 var(--keyedge),0 3px 5px #0007,inset 0 0 0 1px var(--lit),inset 0 0 12px #0008;transform:translateY(2px)}
+body:is([data-theme=rugged],[data-theme=desert]) button:disabled{opacity:.5}
+body:is([data-theme=rugged],[data-theme=desert]) button.fire{color:#fff4e4;border:4px solid transparent;border-radius:11px;
+  background:linear-gradient(#ffffff2a,#0000 45%) padding-box,linear-gradient(#c93a20,#87200f) padding-box,repeating-linear-gradient(45deg,#f0c22e 0 6px,#151515 6px 12px) border-box;
+  box-shadow:0 4px 0 #3d0d06,0 6px 9px #0007}
+body:is([data-theme=rugged],[data-theme=desert]) button.fire:active:not(:disabled){box-shadow:0 1px 0 #3d0d06,0 2px 3px #0007}
+/* LCD readouts */
+body:is([data-theme=rugged],[data-theme=desert]) :is(select,#theme){background:var(--lcd)!important;color:var(--lcdink)!important;border:2px solid #0b0d09!important;border-radius:6px!important;font:400 16px "Share Tech Mono",monospace!important;box-shadow:inset 0 2px 7px #0008}
+body:is([data-theme=rugged],[data-theme=desert]) .fld input{background:var(--lcd);color:var(--lcdink);border:2px solid #0b0d09;border-radius:6px;font:400 21px "Share Tech Mono",monospace;letter-spacing:2px;box-shadow:inset 0 2px 7px #0008}
+body:is([data-theme=rugged],[data-theme=desert]) .fld input::placeholder{color:var(--lcdink);opacity:.35}
+body:is([data-theme=rugged],[data-theme=desert]) #pd{background:var(--lcd);color:var(--lcdink);border:2px solid #0b0d09;border-radius:6px;font:400 15px "Share Tech Mono",monospace;box-shadow:inset 0 2px 7px #0008}
+body:is([data-theme=rugged],[data-theme=desert]) #pd .dim{color:var(--lcdink);opacity:.55}
+body:is([data-theme=rugged],[data-theme=desert]) #brief{background:#0000002e;border-radius:8px;padding:8px 10px;color:var(--plate)}
+body:is([data-theme=rugged],[data-theme=desert]) #log{background:var(--lcd);color:var(--lcdink);border:2px solid #0b0d09;border-radius:6px;font:13px/1.45 "Share Tech Mono",monospace;box-shadow:inset 0 2px 9px #0009}
+body:is([data-theme=rugged],[data-theme=desert]) #log li,body:is([data-theme=rugged],[data-theme=desert]) #log li b{color:var(--lcdink)!important}
+body:is([data-theme=rugged],[data-theme=desert]) #log li b{opacity:.7;text-transform:uppercase;font-weight:400}
+body:is([data-theme=rugged],[data-theme=desert]) details{color:var(--plate)}
+body:is([data-theme=rugged],[data-theme=desert]) summary{color:var(--plate)}
+body:is([data-theme=rugged],[data-theme=desert]) .ticker{background:var(--lcd);color:var(--lcdink);font-family:"Share Tech Mono",monospace;border:2px solid #0b0d09;border-radius:5px}
+body:is([data-theme=rugged],[data-theme=desert]) .ticker b{color:var(--lcdink)!important;opacity:.7;text-transform:uppercase;font-weight:400}
+body:is([data-theme=rugged],[data-theme=desert]) .mapchip{background:var(--lcd);color:var(--lcdink);font-family:"Share Tech Mono",monospace;border:2px solid #0b0d09}
+body:is([data-theme=rugged],[data-theme=desert]) .pininfo b,body:is([data-theme=rugged],[data-theme=desert]) #mapInfo b{color:var(--lcdink);font-family:"Share Tech Mono",monospace}
+body:is([data-theme=rugged],[data-theme=desert]) .result{background:rgba(10,12,8,.88)}
+body:is([data-theme=rugged],[data-theme=desert]) .result h2{font-family:"Saira Stencil One","Barlow Condensed",sans-serif;font-weight:400;letter-spacing:2px}
+
+/* ---------- Field handheld: olive drab ---------- */
+body[data-theme=rugged]{--bg:#181c14;--ink:#ece8d4;--dim:#bdbaa2;--acc:#ffb347;--ok:#a8d46f;
+  --house1:#5f6746;--house2:#3a402d;--key1:#3b3e33;--key2:#24261e;--keyedge:#10120d;--keyink:#ebe7d3;--lit:#9dff7a;
+  --lcd:#a9b78d;--lcdink:#1b2413;--screw:#a3a58f;--silk:#efe7c2;--plate:#efeadb;
+  background:#181c14 radial-gradient(ellipse at 30% 0%,#2c3324,#141711 70%)}
+
+/* ---------- Desert tablet: coyote tan with amber readouts ---------- */
+body[data-theme=desert]{--bg:#221d16;--ink:#f3ebd8;--dim:#cdbf9f;--acc:#ffa53a;--ok:#ffc46b;
+  --house1:#b49a70;--house2:#86704c;--key1:#4b453b;--key2:#2d2923;--keyedge:#14110d;--keyink:#f6eedb;--lit:#ffc04d;
+  --lcd:#162026;--lcdink:#ffbf5e;--screw:#ddd0b4;--silk:#2b2216;--plate:#1f190f;
+  background:#221d16 radial-gradient(ellipse at 30% 0%,#3a3124,#17130e 70%)}
+body[data-theme=desert] .bezel,body[data-theme=desert] .panel{border-radius:28px}
+body[data-theme=desert] #brief{background:#ffffff38}
+body[data-theme=desert] .lbl,body[data-theme=desert] .fld span{opacity:1}
+
+/* ---------- Phosphor terminal: green monochrome CRT ---------- */
+body[data-theme=phosphor]{--bg:#030603;--panel:#040904;--line:#1e4a21;--ink:#8dff8a;--dim:#53b558;--acc:#c4ff5c;--ok:#8dff8a;
+  background:#030603 radial-gradient(ellipse at 50% 0%,#0b1a0b,#020402 70%);font-family:"Share Tech Mono",ui-monospace,monospace;text-shadow:0 0 5px #39ff4a55}
+body[data-theme=phosphor] :is(h1,h2,.big){font-family:"Share Tech Mono",ui-monospace,monospace;font-weight:400;letter-spacing:4px;text-transform:uppercase}
+body[data-theme=phosphor] .bezel{padding:10px;border:1px solid #2b6f30;border-radius:6px;background:#010301;box-shadow:0 0 30px #1aff2a12,inset 0 0 0 3px #071107}
+body[data-theme=phosphor] .bezel::before{content:'> OBS-TERMINAL 7 :: OPTICAL FEED';display:block;font-size:12px;letter-spacing:2px;color:var(--dim);margin:0 0 8px 2px}
+body[data-theme=phosphor] .view{border:1px solid #1e4a21;border-radius:14px/18px}
+body[data-theme=phosphor] #cv,body[data-theme=phosphor] #mapc{filter:grayscale(1) sepia(1) hue-rotate(58deg) saturate(2.4) brightness(.8) contrast(1.12)}
+body[data-theme=phosphor] .view::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:repeating-linear-gradient(0deg,#0000 0 2px,#000000a0 2px 3px),radial-gradient(ellipse at center,transparent 55%,#000c 100%);opacity:.55;animation:flick 4s steps(2) infinite}
+@keyframes flick{50%{opacity:.5}}
+body[data-theme=phosphor] .panel{background:#030803;border:1px solid #1e4a21;border-radius:4px;box-shadow:inset 0 0 30px #1aff2a0d}
+body[data-theme=phosphor] .panel::before{content:'> FIRE CONTROL';font-size:12px;letter-spacing:2px;color:var(--dim)}
+body[data-theme=phosphor] :is(button,#theme){font:400 15px "Share Tech Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:1px;color:var(--ink);background:#051005;border:1px solid #2f7a34;border-radius:2px;box-shadow:inset 0 0 10px #1aff2a14;text-shadow:inherit}
+body[data-theme=phosphor] button::before{content:'[ ';opacity:.6}
+body[data-theme=phosphor] button::after{content:' ]';opacity:.6}
+body[data-theme=phosphor] :is(.mapbtns button,#pd)::before,body[data-theme=phosphor] .mapbtns button::after{content:none}
+body[data-theme=phosphor] button:hover:not(:disabled){background:#0b2a0d}
+body[data-theme=phosphor] button:active:not(:disabled){background:var(--ink);color:#021002;text-shadow:none}
+body[data-theme=phosphor] button[aria-pressed=true]{background:#1a4a1d;border-color:var(--ink)}
+body[data-theme=phosphor] button.fire{background:#0d1e04;color:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 12px #c4ff5c26}
+body[data-theme=phosphor] button.fire:hover:not(:disabled){background:#1d3a08}
+body[data-theme=phosphor] select{background:#020702!important;color:var(--ink)!important;border:1px solid #2f7a34!important;border-radius:2px!important;font:400 15px "Share Tech Mono",monospace!important}
+body[data-theme=phosphor] .fld input{background:#020702;color:var(--ink);border:1px solid #2f7a34;border-radius:2px;font:400 20px "Share Tech Mono",monospace;caret-color:var(--ink)}
+body[data-theme=phosphor] .fld input::placeholder{color:var(--dim);opacity:.5}
+body[data-theme=phosphor] #pd{border:1px dashed #2f7a34;border-radius:2px}
+body[data-theme=phosphor] #log{background:#020602;border:1px solid #1e4a21;border-radius:2px;font-size:13px}
+body[data-theme=phosphor] #log li,body[data-theme=phosphor] #log li b{color:var(--ink)!important}
+body[data-theme=phosphor] #log li b{color:var(--acc)!important}
+body[data-theme=phosphor] #log li b::after{content:':'}
+body[data-theme=phosphor] #log .sys{opacity:.7}
+body[data-theme=phosphor] :is(.ticker,.mapchip){background:#020702e6;border:1px solid #2f7a34;border-radius:2px;color:var(--ink)}
+body[data-theme=phosphor] :is(.ticker b,.pininfo b,#mapInfo b){color:var(--acc)!important}
+body[data-theme=phosphor] .result{background:rgba(1,6,1,.92)}
+body[data-theme=phosphor] .stats b{color:var(--ink)}
+body[data-theme=phosphor] h1 span{color:var(--acc)}
+
+/* device housings on phones */
+@media (max-width:899px){
+  body:is([data-theme=rugged],[data-theme=desert]) .bezel{padding:24px 10px 10px;border-radius:16px}
+  body:is([data-theme=rugged],[data-theme=desert]) .bezel::before{top:7px;left:28px;font-size:10.5px}
+  body:is([data-theme=rugged],[data-theme=desert]) .bezel::after{top:7px;right:28px}
+  body:is([data-theme=rugged],[data-theme=desert]){--screw-a:radial-gradient(circle at 11px 11px,var(--screw) 0 3px,#0007 3.5px 4.5px,transparent 5px);--screw-b:radial-gradient(circle at calc(100% - 11px) 11px,var(--screw) 0 3px,#0007 3.5px 4.5px,transparent 5px);--screw-c:radial-gradient(circle at 11px calc(100% - 11px),var(--screw) 0 3px,#0007 3.5px 4.5px,transparent 5px);--screw-d:radial-gradient(circle at calc(100% - 11px) calc(100% - 11px),var(--screw) 0 3px,#0007 3.5px 4.5px,transparent 5px)}
+  body[data-theme=phosphor] .bezel{padding:6px}
+  body[data-theme=phosphor] .bezel::before{font-size:10.5px;margin-bottom:4px}
+}
+@media (max-width:899px) and (orientation:landscape) and (max-height:540px){
+  body:is([data-theme=rugged],[data-theme=desert],[data-theme=phosphor]) #cv{height:calc(100svh - 92px)}
+}
+</style>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d'),mk=document.createElement('canvas'),mx=mk.getContext('2d');
+const EYE=45,ZOOM=8,MAXR=8;let HAZE=[200,197,168];
+let W=1,Hc=1,DPR=1,Fb=1,st=null,trees=[],patches=[],specks=[],step=50,salvo=6,mission=0,ac=null,sound=true,drag=null,lastClk=0;
+let hard=false,best=0,missionType='he';
+let landmarks=[],road=null,locMode='polar';
+// Terrain looks. ground = colour stops from the horizon down; ridge = [colour, height, blocky skyline?]
+const BIOMES={
+  woodland:{name:'Woodland',sky:['#7fa3bb','#e2e2cf'],haze:[200,197,168],ridge:[['#a9b6a5',16],['#909d79',8]],
+    ground:[[0,'#c4c094'],[.02,'#b0ae7c'],[.04,'#9a9c64'],[.08,'#868e50'],[.15,'#778141'],[.35,'#677131'],[.65,'#5c682c'],[1,'#4f5a24']],
+    road:[184,168,122],roadW:7,mapBg:'#d3cca4',mapRoad:['#8f7b55','#e6d9ae'],
+    patch:['#9a9160','#7d8a45','#6a7838','#a8a06c','#8b9350','#5e6a32'],
+    speck:['#4a5428','#6b7440','#3d4824','#8a9155'],crater:[52,46,32],
+    barn:['Barn',[128,78,58]],hut:['Hut',[152,150,138]]},
+  desert:{name:'Desert',sky:['#86acc9','#f1e6cc'],haze:[236,222,190],ridge:[['#d9c59e',20],['#c6a878',10]],
+    ground:[[0,'#eadbb4'],[.03,'#e1cd9e'],[.08,'#d7c08c'],[.18,'#ccb17b'],[.4,'#c0a16b'],[.7,'#b1925d'],[1,'#a08452']],
+    road:[232,220,190],roadW:7,mapBg:'#ecdcb4',mapRoad:['#a88c5c','#f7ecd3'],
+    patch:['#cfb582','#e9d9b2','#b49a6c','#dcc9a0','#c4a878','#a89060'],
+    speck:['#9a8060','#c8b080','#8a7050','#d4c090'],crater:[96,78,54],
+    barn:['Mud-brick house',[198,170,126],true],hut:['Well house',[178,160,128]]},
+  arctic:{name:'Arctic',sky:['#9ab4c8','#f4f7fa'],haze:[242,246,250],ridge:[['#f0f4f8',24],['#dde6ee',12]],
+    ground:[[0,'#fbfcfe'],[.04,'#f4f7fa'],[.1,'#e8eef4'],[.25,'#dce6ee'],[.5,'#d0dce6'],[.8,'#c0d0dc'],[1,'#b0c4d0']],
+    road:[168,172,178],roadW:7,mapBg:'#f4f7fa',mapRoad:['#8a9098','#e8ecf0'],
+    patch:['#e8eef4','#d0dae4','#f0f4f8','#c8d4e0','#e0e8f0','#b8c8d8'],
+    speck:['#a8b8c8','#d8e4ec','#98a8b8','#eef4f8'],crater:[70,74,80],
+    barn:['Cabin',[140,52,42]],hut:['Weather hut',[176,62,48]]},
+  urban:{name:'Urban',sky:['#93a3b1','#dcd9cf'],haze:[206,204,196],ridge:[['#aeb2b3',26,true],['#979b98',13,true]],
+    ground:[[0,'#bab6a8'],[.03,'#aaa698'],[.1,'#9a968b'],[.25,'#8b887d'],[.55,'#7b786e'],[1,'#6c6960']],
+    road:[84,82,78],roadW:12,mapBg:'#d5d2c7',mapRoad:['#3f3e3b','#7d7b76'],
+    patch:['#7f7c74','#9d998d','#6e6b64','#8a8680','#a09c94','#5a5852'],
+    speck:['#4a4844','#6a6660','#3a3834','#8a8680'],crater:[44,42,38],
+    barn:['Warehouse',[134,132,126]],hut:['Guard post',[152,148,138]]}
+};
+let biome='woodland',B=BIOMES.woodland;
+const mapS={open:false,sc:.25,cx:0,cz:1300,pin:null,drag:null,W:1,H:1};
+const mapc=document.getElementById('mapc'),mapx=mapc.getContext('2d');
+const roadZ=x=>Math.max(150,road.z0+road.slope*x+70*Math.sin(x/320+road.ph));
+const roadX=z=>road.x0+(road.xslope||0)*z+60*Math.sin(z/280+(road.xph||0));
+try{hard=localStorage.getItem('sp-hard')==='1';best=+(localStorage.getItem('sp-best')||0)}catch(e){}
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const gauss=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random());
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const haze=(c,zc,a=1)=>{const k=Math.min(.9,Math.pow(zc/3000,.85));const m=c.map((v,i)=>Math.round(v+(HAZE[i]-v)*k));return `rgba(${m[0]},${m[1]},${m[2]},${a})`};
+// Gentle terrain undulation so objects sit on rolling ground
+const groundH=(x,z)=>Math.sin(x*0.004+z*0.003)*3.2+Math.sin(x*0.009-z*0.006)*1.8+Math.sin(z*0.012+x*0.002)*1.1;
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const now=()=>performance.now()/1000;
+const brg=()=>String(Math.round(((st.yaw*180/Math.PI)%360+360)%360)%360).padStart(3,'0');
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const art=s=>(/^[aeiou]/i.test(s)?'an ':'a ')+s;
+
+// Target catalogue, drawn with the asset sheet's sprites. w = real width in metres per view.
+const VEH={act:'destroy',done:'destroyed',fail:'survived',pro:'it'};
+const KINDS={
+  tank:{...VEH,sheet:'Tank',name:'tank',w:{front:3.6,rear:3.6,side:9.5},hr:20,need:3},
+  tracked:{...VEH,sheet:'Tracked armored vehicle',name:'tracked armored vehicle',w:{front:3.2,rear:3.2,side:8.5},hr:20,need:2},
+  wheeled:{...VEH,sheet:'Wheeled armored vehicle',name:'wheeled armored vehicle',w:{front:2.9,rear:2.9,side:8},hr:20,need:2},
+  cargo:{...VEH,sheet:'Cargo truck',name:'cargo truck',w:{front:2.5,rear:2.5,side:8},hr:20,need:1},
+  camp:{...VEH,sheet:'Encampment',name:'encampment',w:22,hr:30},
+  inf1:{sheet:'Infantry — individual',name:'infantry target silhouette',inf:1,mpp:.034,hr:14,act:'knock down',done:'knocked down',fail:'still standing',pro:'it'},
+  inf5:{sheet:'Infantry — small group',name:'small group of infantry targets',inf:1,mpp:.034,hr:22,act:'knock down',done:'knocked down',fail:'still standing',pro:'them'},
+  inf12:{sheet:'Infantry — large group',name:'large group of infantry targets',inf:1,mpp:.034,hr:26,act:'knock down',done:'knocked down',fail:'still standing',pro:'them'}
+};
+const KIND_IDS=Object.keys(KINDS);
+// Sprite extents in sheet pixels: [left, right, top]; origin is the ground point under the sprite.
+function geom(sheet){
+  const G={'Tank — front':[-55,55,-68],'Tank — rear':[-55,55,-59],'Tank — side':[-88,107,-61],
+    'Tracked armored vehicle — side':[-88,107,-61],'Wheeled armored vehicle — side':[-84,82,-54],'Cargo truck — side':[-84,69,-48],
+    'Encampment':[-136,123,-53],'Infantry — individual':[-10,10,-53],'Infantry — small group':[-108,69,-53],'Infantry — large group':[-108,108,-80]};
+  return G[sheet]||(sheet.startsWith('Cargo')?[-49,49,-66]:[-49,49,-55]);
+}
+function makeTarget(kind,x,z){
+  if(!KINDS[kind])kind=KIND_IDS[Math.random()*KIND_IDS.length|0];
+  const K=KINDS[kind],view=typeof K.w==='object'?['front','rear','side'][Math.random()*3|0]:null;
+  const sheet=K.sheet+(view?' — '+view:''),[x0,x1,top]=geom(sheet);
+  const mpp=K.mpp||(view?K.w[view]:K.w)/(x1-x0);
+  return{x,z,kind,K,view,sheet,x0,x1,top,mpp,hr:K.hr,need:K.need||1,hits:0,dead:false,deadT:0};
+}
+// Ported from the asset sheet. C(hex,alpha) maps each colour (the game applies distance haze).
+function drawSprite(x,type,damaged,C,half){
+  const olive=C(damaged?'#49463c':'#5c5e4a'),dark=C(damaged?'#302e28':'#404232'),light=C(damaged?'#5c5547':'#777961'),glass=C('#414b49'),lamp=C('#80554a');
+  const r=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+  const p=(pts,col)=>{x.fillStyle=col;x.beginPath();pts.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fill()};
+  const wheel=(a,b,rad)=>{x.fillStyle=dark;x.beginPath();x.arc(a,b,rad,0,7);x.fill();x.fillStyle=light;x.beginPath();x.arc(a,b,rad*.48,0,7);x.fill()};
+  x.fillStyle=C('#343923',.27);x.beginPath();x.ellipse(0,2,half,8,0,0,7);x.fill();
+  if(type.startsWith('Infantry')){
+    const count=type.includes('individual')?1:type.includes('small')?5:12;
+    for(let i=0;i<count;i++){
+      const a=count===1?0:(i%6-2.5)*39,b=-Math.floor(i/6)*27;
+      x.save();x.translate(a,b);
+      if(damaged){x.translate(0,-4);x.rotate((i%2?-1:1)*Math.PI/2)} // knocked-down silhouette
+      r(-5,-20,4,20,dark);r(1,-20,4,20,dark);r(-7,-39,14,21,olive);r(-10,-36,4,17,light);r(6,-36,4,17,light);
+      x.fillStyle=C('#a69a7d');x.beginPath();x.arc(0,-45,5,0,7);x.fill();
+      x.fillStyle=dark;x.beginPath();x.arc(0,-47,6,Math.PI,2*Math.PI);x.fill();x.restore();
+    }
+    return;
+  }
+  if(!type.startsWith('Tank')&&(type.endsWith('front')||type.endsWith('rear'))){
+    const rear=type.endsWith('rear'),truck=type.startsWith('Cargo'),tracked=type.startsWith('Tracked');
+    r(-48,-22,17,22,dark);r(31,-22,17,22,dark);p([[-49,-12],[-45,-43],[45,-43],[49,-12]],olive);
+    if(truck){r(-40,-66,80,32,light);if(!rear){r(-34,-61,30,18,glass);r(4,-61,30,18,glass);r(-23,-32,46,13,dark)}else{r(-35,-60,70,37,olive);r(-2,-60,4,37,dark)}}
+    else{r(-23,-55,46,12,light);if(rear){r(-29,-39,58,24,dark);r(-2,-39,4,24,olive)}else{p([[-42,-40],[42,-40],[30,-25],[-30,-25]],light);r(-17,-47,34,5,dark)}if(tracked){r(-48,-25,15,25,dark);r(33,-25,15,25,dark)}}
+    r(-39,-19,9,5,rear?lamp:light);r(30,-19,9,5,rear?lamp:light);
+  }else if(type==='Encampment'){
+    for(const [a,b] of [[-100,-10],[0,0],[85,-17]]){p([[a-36,b],[a-25,b-36],[a+17,b-36],[a+38,b]],olive);p([[a-36,b],[a-25,b-36],[a-7,b]],light);p([[a-26,b],[a-20,b-22],[a-12,b]],dark)}
+    r(40,-13,20,13,dark);r(65,-9,16,9,olive);
+  }else if(type.startsWith('Cargo truck')){
+    r(-82,-48,100,34,olive);r(18,-42,42,30,light);r(28,-38,23,15,glass);r(-84,-14,153,9,dark);for(const a of [-60,-32,46])wheel(a,-5,12);
+  }else if(type.includes('Wheeled')){
+    p([[-84,-14],[-72,-42],[45,-42],[82,-23],[82,-12]],olive);r(-18,-54,36,13,light);for(const a of [-61,-20,21,62])wheel(a,-6,13);
+  }else if(type.includes('side')||type.includes('Tracked')){
+    r(-83,-23,166,23,dark);for(let a=-66;a<=66;a+=22)wheel(a,-11,9);p([[-88,-24],[-72,-43],[65,-43],[88,-24]],olive);r(-34,-61,67,18,light);r(30,-56,77,5,dark);
+  }else{
+    r(-55,-27,18,27,dark);r(37,-27,18,27,dark);p([[-53,-12],[-48,-40],[48,-40],[53,-12]],olive);r(-29,-59,58,19,light);
+    if(type.includes('front')){r(-4,-68,8,18,dark);r(-40,-33,10,5,light);r(30,-33,10,5,light)}else{r(-31,-33,62,12,dark);for(let i=-26;i<30;i+=8)r(i,-31,3,8,olive)}
+  }
+  if(damaged){p([[-17,-25],[-8,-38],[4,-29],[17,-34],[10,-17]],C('#34312b'));r(-9,-20,12,4,C('#72523a'))}
+}
+
+function resize(){
+  const r=cv.getBoundingClientRect();DPR=Math.min(2,window.devicePixelRatio||1);
+  W=Math.max(1,r.width);Hc=Math.max(1,r.height);
+  cv.width=mk.width=Math.round(W*DPR);cv.height=mk.height=Math.round(Hc*DPR);
+  Fb=W/(2*Math.tan(.52));buildMask();
+}
+function buildMask(){
+  mx.setTransform(DPR,0,0,DPR,0,0);mx.globalCompositeOperation='source-over';
+  mx.fillStyle='#050604';mx.fillRect(0,0,W,Hc);mx.globalCompositeOperation='destination-out';
+  const R=Math.min(W*.3,Hc*.47);
+  for(const dx of [-.6,.6]){mx.beginPath();mx.arc(W/2+R*dx,Hc/2,R,0,7);mx.fill()}
+}
+
+function newMission(){
+  mission++;missionType=$('missionType').value;
+
+  // Full 6400-mil circle: target can appear on any bearing; camera starts facing it
+  // Ranges varied from 600 m (close) out to 3000 m (max call-for-fire range)
+  const a=rnd(0,Math.PI*2),d=rnd(600,3000),wa=rnd(0,6.283),ws=rnd(1,8),ba=rnd(0,6.283),bm=rnd(70,140);
+  const tx=Math.sin(a)*d,tz=Math.cos(a)*d;
+  // Perpendicular unit vector for multi-target lateral offsets
+  const px=Math.cos(a),pz=-Math.sin(a);
+  st={type:missionType,tx,tz,dead:false,deadT:0,targets:[],hits:0,success:false,wind:{x:Math.cos(wa)*ws,z:Math.sin(wa)*ws,s:ws},
+    off:{x:Math.cos(ba)*bm+Math.cos(wa)*ws*6,z:Math.sin(ba)*bm+Math.sin(wa)*ws*6},
+    aim:null,pend:{lr:0,df:0},shots:0,busy:false,cffSent:false,cffReady:false,ffe:false,ffeEnd:0,ffeCount:0,done:false,t0:0,t1:0,
+    yaw:a,look:Math.atan(EYE/900),binoc:false,imp:[],craters:[],log:[],kp:null,moving:false,moveSpd:0,moveAng:0};
+  const tsel=$('targetType').value;
+  st.targets=missionType==='multi'?[0,1,2].map(i=>makeTarget(tsel,i===1?tx:tx+(i-1)*42*px+rnd(-10,10)*px,i===1?tz:tz+(i-1)*42*pz+rnd(-10,10)*pz)):missionType==='wave'?[]:[makeTarget(tsel,tx,tz)];
+  // Wave mode: sector of fire with targets spawning at random bearings/ranges
+  if(missionType==='wave'){
+    const sectorCenter=rnd(0,Math.PI*2);
+    const sectorWidth=800*Math.PI/3200; // ~800 mils wide
+    st.sector={center:sectorCenter,half:sectorWidth/2,left:sectorCenter-sectorWidth/2,right:sectorCenter+sectorWidth/2};
+    st.wave=1;st.waveTotal=5;st.waveAlive=0;
+    st.yaw=sectorCenter;
+    // Spawn first wave of 3 targets inside the sector
+    for(let i=0;i<3;i++){
+      const ba=sectorCenter+rnd(-st.sector.half,st.sector.half);
+      const bd=rnd(700,2800);
+      st.targets.push(makeTarget(tsel,Math.sin(ba)*bd,Math.cos(ba)*bd));
+    }
+    st.tx=st.targets[0].x;st.tz=st.targets[0].z;
+    st.startTx=st.tx;st.startTz=st.tz;
+  }
+  st.startTx=tx;st.startTz=tz;
+  st.path=[{x:tx,z:tz}];
+  // ~30% of HE missions have a slowly moving target
+  if(missionType==='he'&&Math.random()<0.3){
+    st.moving=true;
+    st.moveSpd=rnd(1.5,4); // m/s
+    st.moveAng=rnd(0,Math.PI*2);
+    st.targets[0].moving=true;
+  }
+  biome=$('terrain').value;if(!BIOMES[biome])biome=Object.keys(BIOMES)[Math.random()*4|0];B=BIOMES[biome];HAZE=B.haze;
+  // Observer's grid position (metres within the 100 km square), a road and landmarks shared by the view and the map.
+  st.opE=Math.round(rnd(21000,78000)/10)*10;st.opN=Math.round(rnd(21000,78000)/10)*10;st.reading=null;
+  // Two crossing roads so every bearing has a linear feature
+  road={z0:rnd(200,2200),slope:rnd(-.25,.25),ph:rnd(0,6.28),
+        x0:rnd(-800,800),xslope:rnd(-.2,.2),xph:rnd(0,6.28)};
+  landmarks=[];
+  const LT=[['tower','Water tower'],['barn',B.barn[0]],['mast','Radio mast'],['hut',B.hut[0]],['barn',B.barn[0]],['tower','Water tower'],['hut',B.hut[0]]].sort(()=>Math.random()-.5);
+  LT.forEach(([type,name],i)=>{
+    for(let tries=0;tries<40;tries++){
+      // Landmarks distributed uniformly around the full circle
+      const la=rnd(0,Math.PI*2),d=rnd(400,3000),x=Math.sin(la)*d,z=Math.cos(la)*d;
+      if(st.targets.some(tg=>Math.hypot(x-tg.x,z-tg.z)<90)||landmarks.some(l=>Math.hypot(x-l.x,z-l.z)<180))continue;
+      landmarks.push({type,name,x,z,col:type==='barn'?B.barn[1]:type==='hut'?B.hut[1]:null,flat:type==='barn'&&!!B.barn[2]});break;
+    }
+  });
+  mapS.pin=null;
+  trees=genFlora();
+  // Multi-layer ground texture: large fields, mid blotches, near-field speckles — uniform in all directions
+  patches=[];specks=[];
+  const nLarge=biome==='urban'?90:biome==='desert'?110:100;
+  const nMid=biome==='urban'?200:250;
+  const nSpeck=biome==='urban'?320:biome==='arctic'?280:360;
+  // Polar placement for even coverage at all bearings and ranges, out to 8000 m so the hard edge is never visible in normal play
+  const polar=(maxR,minR=80)=>{const ang=rnd(0,Math.PI*2),r=Math.sqrt(rnd(minR*minR,maxR*maxR));return{x:Math.sin(ang)*r,z:Math.cos(ang)*r}};
+  for(let i=0;i<nLarge;i++){const p=polar(8000,150);patches.push({...p,r:rnd(40,130),c:hex(B.patch[i%B.patch.length]),a:.28+Math.random()*.2,layer:0});}
+  for(let i=0;i<nMid;i++){const p=polar(7800,60);patches.push({...p,r:rnd(8,38),c:hex(B.patch[(i*3)%B.patch.length]),a:.35+Math.random()*.25,layer:1});}
+  for(let i=0;i<nSpeck;i++){
+    const p=polar(1800,40); // near/mid field speckles in every direction
+    specks.push({...p,r:rnd(.6,2.8),c:hex(B.speck[i%B.speck.length]),a:.4+Math.random()*.35});
+  }
+  // Road shoulders along both roads, extended well past targets
+  for(let x=-8000;x<=8000;x+=32){
+    const rz=roadZ(x);
+    for(const side of [-1,1]){
+      patches.push({x:x+rnd(-8,8),z:rz+side*(B.roadW*.7+rnd(2,7)),r:rnd(6,14),c:hex(B.patch[0]),a:.3,layer:1});
+    }
+  }
+  $('mn').textContent=mission;
+  const T0=st.targets[0].K,names=[...new Set(st.targets.map(tg=>tg.K.name))].join(', ');
+  const briefs={he:`${cap(art(T0.name))} is on the range. Find ${T0.pro}, plot it on the map, call in its location, adjust your spotting rounds, then ${T0.act} ${T0.pro} with the final salvo.`,smoke:'Place a sustained smoke screen on the designated point. Walk your spotting rounds in, then fire for effect. The smoke salvo is judged on placement accuracy.',illum:'Night range. Plot the target and transmit the call for fire. You may fire illumination immediately, or send single spotting flares first to watch the wind drift. If any flare’s light covers the target, the mission is a success.',mark:'Place a colored marking-smoke salvo on the designated point. Tight placement earns the highest score.',multi:`Three targets are grouped on the range (${names}). Call in the group's location, adjust, and hit all three with your final salvo.`,
+wave:`Wave mission. A sector of fire is marked. Targets appear at random bearings and ranges inside the sector. Destroy 5 to win. Lose if time runs out (8 min) or you use more than 12 fire-for-effect missions.`};
+  $('brief').innerHTML=`<b>Mission ${mission} · ${$('missionType').selectedOptions[0].text} · ${B.name}.</b> ${briefs[missionType]}`;
+  $('result').hidden=true;
+  for(const id of ['dirIn','disIn','gridIn']){$(id).value='';$(id).removeAttribute('aria-invalid')}
+  say('bat',`Battery ready. Your OP is at grid ${gridOf(0,0)}. Send your call for fire as a grid or a direction and distance.`);
+  ui();drawMap();
+}
+
+function genFlora(){
+  const out=[],pick=a=>a[Math.random()*a.length|0];
+  const clear=(x,z,tgR,roadR,lmR)=>!st.targets.some(tg=>Math.hypot(x-tg.x,z-tg.z)<tgR)&&Math.abs(z-roadZ(x))>=roadR&&Math.abs(x-roadX(z))>=roadR&&!landmarks.some(l=>Math.hypot(x-l.x,z-l.z)<lmR);
+  // a building must not stand between the OP and a target
+  const blocks=(x,z,size)=>{const d=Math.hypot(x,z),a=Math.atan2(x,z);
+    return st.targets.some(tg=>d<Math.hypot(tg.x,tg.z)+25&&Math.abs(a-Math.atan2(tg.x,tg.z))<(size/2+18)/d)};
+  // Polar placement so density is even at every bearing, out past 3000 m targets
+  const polarPt=(maxR,minR=90)=>{const ang=rnd(0,Math.PI*2),r=Math.sqrt(rnd(minR*minR,maxR*maxR));return{x:Math.sin(ang)*r,z:Math.cos(ang)*r}};
+  // Scatter individuals uniformly
+  const add=(n,make,tgR=45,roadR=9,lmR=20)=>{for(let i=0;i<n;i++){const p=polarPt(8000);if(clear(p.x,p.z,tgR,roadR,lmR))out.push(make(p.x,p.z,i))}};
+  // Clusters with polar centers so stands appear in every direction
+  const cluster=(nClusters,perCluster,spread,make,tgR=50,roadR=12,lmR=25)=>{
+    for(let c=0;c<nClusters;c++){
+      let cx,cz,ok=false;
+      for(let t=0;t<50&&!ok;t++){const p=polarPt(7500,150);cx=p.x;cz=p.z;ok=clear(cx,cz,tgR+spread*.4,roadR+spread*.3,lmR)}
+      if(!ok)continue;
+      const count=Math.max(2,Math.round(perCluster*(.7+Math.random()*.6)));
+      for(let i=0;i<count;i++){
+        const ang=Math.random()*Math.PI*2, rad=Math.abs(gauss())*spread*.45;
+        const x=cx+Math.cos(ang)*rad, z=cz+Math.sin(ang)*rad;
+        if(Math.hypot(x,z)>7900||Math.hypot(x,z)<60)continue;
+        if(!clear(x,z,tgR*.7,roadR,lmR*.8))continue;
+        out.push(make(x,z,i+c*20));
+      }
+    }
+  };
+  if(biome==='woodland'){
+    // Dense tree stands with bushy understory, plus lone trees — higher counts for full-circle coverage
+    cluster(32,14,95,(x,z,i)=>{const bush=Math.random()<.35;return{kind:bush?'bush':'tree',bush,x,z,h:bush?rnd(1.5,3.5):rnd(9,18),r:bush?rnd(1.5,3):rnd(2.5,5.5),c:hex(bush?'#5b6531':['#3d4824','#48532c','#34401f','#3a4528'][i%4])}});
+    cluster(16,10,55,(x,z)=>({kind:'bush',bush:true,x,z,h:rnd(1.2,3),r:rnd(1.4,2.8),c:hex(pick(['#5b6531','#6a7438','#4a5428']))}));
+    add(70,(x,z,i)=>({kind:'tree',bush:false,x,z,h:rnd(8,16),r:rnd(2.5,5),c:hex(['#3d4824','#48532c','#34401f'][i%3])}));
+  }else if(biome==='desert'){
+    cluster(24,7,70,(x,z)=>({kind:'bush',bush:true,x,z,h:rnd(.8,1.8),r:rnd(1,2.2),c:hex(pick(['#8d8a58','#9b9161','#7f7d4e']))}));
+    cluster(14,5,40,(x,z)=>({kind:'rock',x,z,h:rnd(.8,2.8),r:rnd(1.2,3.8),c:hex(pick(['#a48f70','#8f7b5f','#b39c7a']))}));
+    cluster(10,4,55,(x,z)=>({kind:'acacia',x,z,h:rnd(4,7.5),r:rnd(3,5.2),c:hex(pick(['#6e7542','#7a7f48']))}));
+    add(40,(x,z)=>({kind:'bush',bush:true,x,z,h:rnd(.7,1.6),r:rnd(.9,2),c:hex(pick(['#8d8a58','#9b9161']))}));
+  }else if(biome==='arctic'){
+    cluster(24,12,85,(x,z)=>({kind:'conifer',x,z,h:rnd(7,17),r:rnd(2,3.8),c:hex(pick(['#2e4330','#36503a','#2a3b2d'])),snow:true}));
+    cluster(14,6,45,(x,z)=>({kind:'rock',x,z,h:rnd(.8,2.5),r:rnd(1.2,3.5),c:hex(pick(['#7e868b','#6d7478'])),snow:true}));
+    cluster(10,5,40,(x,z)=>({kind:'bush',bush:true,x,z,h:rnd(1,2),r:rnd(1.5,3),c:hex(pick(['#d4dce2','#c8d1d8']))}));
+    add(50,(x,z)=>({kind:'conifer',x,z,h:rnd(6,14),r:rnd(2,3.4),c:hex(pick(['#2e4330','#36503a'])),snow:true}));
+  }else{
+    // Urban: building blocks with small tree/rock clusters in gaps
+    for(let i=0,n=0;i<1100&&n<260;i++){
+      const p=polarPt(8000,200),x=p.x,z=p.z,w=rnd(12,40),d=rnd(10,28),tall=Math.random()<.12;
+      if(!clear(x,z,80,d/2+16,45)||blocks(x,z,Math.max(w,d))||out.some(o=>o.kind==='bldg'&&Math.abs(o.x-x)<(o.w+w)/2+6&&Math.abs(o.z-z)<(o.d+d)/2+6))continue;
+      const broken=Math.random()<.3;
+      out.push({kind:'bldg',x,z,w,d,h:tall?rnd(30,46):rnd(6,24),c:hex(pick(['#a8a59b','#8e8c85','#9d7c66','#b7b1a3','#7f7a70','#a08f7a'])),
+        broken,notch:broken?[0,1,2,3,4].map(()=>rnd(0,.4)):null});n++;
+    }
+    cluster(12,6,50,(x,z)=>({kind:'tree',bush:false,x,z,h:rnd(6,12),r:rnd(2,3.5),c:hex(pick(['#4b5a32','#55633a']))}));
+    cluster(10,4,35,(x,z)=>({kind:'rock',x,z,h:rnd(.6,1.6),r:rnd(1.5,3.2),c:hex(pick(['#8a867d','#79756d']))}));
+    add(40,(x,z)=>({kind:'tree',bush:false,x,z,h:rnd(5,10),r:rnd(2,3.2),c:hex(pick(['#4b5a32','#55633a']))}));
+  }
+  return out;
+}
+function building(o,q){
+  const s=q.s,w=o.w*s,h=o.h*s,x0=q.x-w/2,yb=q.y,H=(c,a=1)=>haze(c,q.zc,a);
+  if(w<1.2&&h<1.2){cx.fillStyle=H(o.c);cx.fillRect(q.x,q.y-1,1,1);return}
+  // side wall that faces the observer, for a sense of depth
+  const sw=Math.min(w*.45,o.d*s*Math.min(.6,Math.abs(o.x)/Math.hypot(o.x,o.z))*1.2);
+  if(sw>.6){cx.fillStyle=H(o.c.map(v=>v*.72));const sx=o.x>0?x0-sw:x0+w;cx.beginPath();cx.moveTo(sx,yb-(o.x>0?0:0));
+    if(o.x>0){cx.moveTo(x0-sw,yb-1*s);cx.lineTo(x0,yb);cx.lineTo(x0,yb-h);cx.lineTo(x0-sw,yb-h-1*s)}else{cx.moveTo(x0+w,yb);cx.lineTo(x0+w+sw,yb-1*s);cx.lineTo(x0+w+sw,yb-h-1*s);cx.lineTo(x0+w,yb-h)}
+    cx.closePath();cx.fill()}
+  cx.fillStyle=H(o.c);cx.beginPath();cx.moveTo(x0,yb);
+  if(o.broken){const n=o.notch;for(let i=0;i<5;i++)cx.lineTo(x0+w*i/4,yb-h*(1-n[i]));}else{cx.lineTo(x0,yb-h);cx.lineTo(x0+w,yb-h)}
+  cx.lineTo(x0+w,yb);cx.closePath();cx.fill();
+  if(!o.broken){cx.fillStyle=H(o.c.map(v=>v*.8));cx.fillRect(x0,yb-h,w,Math.max(1,.5*s))}
+  if(h>16&&w>12){
+    const top=o.broken?Math.max(...o.notch):0,rows=Math.floor(o.h*(1-top)/3.3),cols=Math.floor(o.w/3.6);
+    cx.fillStyle=H([46,48,50],.8);
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){if(o.broken&&(r*7+c*3)%5===0)continue;
+      cx.fillRect(x0+(c+.35)*3.6*s+(o.w-cols*3.6)/2*s,yb-(r+1)*3.3*s+.8*s,1.5*s,1.5*s)}
+  }
+}
+function proj(x,z,F,hy,hOff=0){
+  const a=Math.atan2(x,z)-st.yaw;if(Math.abs(a)>1.3)return null;
+  const zc=Math.hypot(x,z)*Math.cos(a);if(zc<15)return null;
+  const elev=groundH(x,z)+hOff;
+  return{x:W/2+Math.tan(a)*F,y:hy+(EYE-elev)*F/zc,s:F/zc,zc};
+}
+function ridge(F,hy,col,base,seed,blocky){
+  cx.fillStyle=col;cx.beginPath();cx.moveTo(0,hy+1);
+  const fr=v=>{const t=Math.sin(v*12.9898+seed*78.233)*43758.5453;return t-Math.floor(t)};
+  for(let sx=0;sx<=W+4;sx+=(blocky?1:4)){
+    const th=st.yaw+Math.atan((sx-W/2)/F);
+    let h;
+    if(blocky){const b=Math.floor(th*70);h=(fr(b)*.85+.2+(fr(b+.5)>.93?.8:0))*base*(F/Fb)*.6}
+    else h=(Math.sin(th*6+seed)*.5+Math.sin(th*15+seed*2)*.3+Math.sin(th*37+seed)*.15+1)*base*(F/Fb)*.6;
+    cx.lineTo(sx,hy-h);
+  }
+  cx.lineTo(W,hy+1);cx.closePath();cx.fill();
+}
+function tree(o,q){
+  if(o.kind==='bldg'){
+    // Contact shadow under buildings
+    const s=q.s,bw=(o.w||8)*s;
+    cx.fillStyle=haze([30,28,22],q.zc,.22);
+    cx.beginPath();cx.ellipse(q.x,q.y+s*.3,bw*.55,Math.max(bw*.18,1),0,0,7);cx.fill();
+    return building(o,q);
+  }
+  const h=o.h*q.s,r=o.r*q.s;
+  // Contact shadow anchors the object to the ground
+  if(h>1.2){
+    cx.fillStyle=haze([28,26,20],q.zc,.2);
+    cx.beginPath();cx.ellipse(q.x,q.y+Math.max(.4,q.s*0.15),r*1.15,Math.max(r*.32,.6),0,0,7);cx.fill();
+  }
+  if(h<.8){cx.fillStyle=haze(o.snow&&o.kind==='rock'?[248,250,252]:o.c,q.zc);cx.fillRect(q.x,q.y-1,1,1);return}
+  if(o.kind==='rock'){
+    cx.fillStyle=haze(o.c,q.zc);cx.beginPath();cx.ellipse(q.x,q.y-h*.4,r,h*.55,0,Math.PI,0);cx.lineTo(q.x+r,q.y);cx.lineTo(q.x-r,q.y);cx.fill();
+    cx.fillStyle=haze(o.snow?[250,252,255]:o.c.map(v=>v+22),q.zc,.92);cx.beginPath();cx.ellipse(q.x-r*.15,q.y-h*.75,r*.7,h*.25,0,Math.PI,0);cx.fill();return}
+  if(o.kind==='acacia'){
+    cx.fillStyle=haze([96,78,56],q.zc);const tw=Math.max(1,.35*q.s);cx.fillRect(q.x-tw/2,q.y-h*.8,tw,h*.8);
+    cx.fillRect(q.x-tw/2-r*.35,q.y-h*.72,r*.35,tw);
+    cx.fillStyle=haze(o.c,q.zc);cx.beginPath();cx.ellipse(q.x,q.y-h*.86,r*1.35,Math.max(1,h*.14),0,0,7);cx.fill();
+    cx.fillStyle=haze(o.c.map(v=>v+18),q.zc,.8);cx.beginPath();cx.ellipse(q.x-r*.2,q.y-h*.92,r*.9,Math.max(.6,h*.07),0,0,7);cx.fill();return}
+  if(o.kind==='conifer'){
+    cx.fillStyle=haze([70,56,40],q.zc);const tw=Math.max(1,.4*q.s);cx.fillRect(q.x-tw/2,q.y-h*.18,tw,h*.18);
+    for(let k=0;k<3;k++){const yb=q.y-h*(.12+k*.27),yt=yb-h*.42,hw=r*(1.15-k*.28);
+      cx.fillStyle=haze(o.c,q.zc);cx.beginPath();cx.moveTo(q.x-hw,yb);cx.lineTo(q.x,yt);cx.lineTo(q.x+hw,yb);cx.closePath();cx.fill();
+      if(o.snow){cx.fillStyle=haze([250,252,255],q.zc,.94);cx.beginPath();cx.moveTo(q.x-hw*.55,yt+(yb-yt)*.55);cx.lineTo(q.x,yt);cx.lineTo(q.x+hw*.55,yt+(yb-yt)*.55);cx.lineTo(q.x+hw*.2,yt+(yb-yt)*.45);cx.lineTo(q.x-hw*.1,yt+(yb-yt)*.6);cx.closePath();cx.fill()}}
+    return}
+  if(!o.bush){cx.fillStyle=haze([70,56,38],q.zc);const w=Math.max(1,.5*q.s);cx.fillRect(q.x-w/2,q.y-h*.5,w,h*.5)}
+  cx.fillStyle=haze(o.c,q.zc);cx.beginPath();
+  if(o.bush)cx.ellipse(q.x,q.y-h*.45,r,h*.55,0,0,7);else cx.ellipse(q.x,q.y-h*.62,r,h*.42,0,0,7);
+  cx.fill();
+  if(r>3){for(let j=0;j<9;j++){const a=j*2.399;cx.fillStyle=haze(o.c.map(v=>Math.max(0,v+(j%3-1)*12)),q.zc,.65);cx.beginPath();cx.ellipse(q.x+Math.cos(a)*r*.55,q.y-h*.58+Math.sin(a)*h*.19,r*.48,h*.19,0,0,7);cx.fill();}}
+  if(r>3){cx.fillStyle=haze(o.c.map(v=>v+20),q.zc,.7);cx.beginPath();cx.ellipse(q.x-r*.3,q.y-h*(o.bush?.6:.75),r*.5,h*(o.bush?.25:.2),0,0,7);cx.fill()}
+}
+function target(q,t,tg){
+  const s=q.s,isDead=tg.dead,C=(h,a=1)=>haze(hex(h),q.zc,a);
+  // Soft minimum size so distant targets stay findable on small screens (no marker)
+  let k=s*tg.mpp;
+  const minPx=hard?5:7;
+  const rawW=Math.abs(tg.x1-tg.x0)*k;
+  if(rawW<minPx&&rawW>0)k*=minPx/rawW;
+  // Contact shadow under the target
+  const halfW=Math.abs(tg.x1-tg.x0)*.35*k;
+  cx.fillStyle=haze([30,28,22],q.zc,.25);
+  cx.beginPath();cx.ellipse(q.x,q.y+s*.25,Math.max(halfW,3*s),Math.max(halfW*.28,1),0,0,7);cx.fill();
+  cx.save();cx.translate(q.x,q.y);cx.scale(k,k);drawSprite(cx,tg.sheet,isDead,C,(tg.x1-tg.x0)*.48);cx.restore();
+  const top=q.y+tg.top*k,left=q.x+tg.x0*k,mid=q.x+(tg.x0+tg.x1)/2*k;
+  if(!hard&&!isDead){const px=left-.8*s,ph=Math.max(3.2*s,q.y-top+1.2*s);
+    cx.fillStyle=haze([60,50,40],q.zc);cx.fillRect(px,q.y-ph,Math.max(1,.15*s),ph);
+    cx.fillStyle=haze([255,122,26],q.zc*.5);cx.fillRect(px,q.y-ph,Math.max(3,1.6*s),Math.max(2,1*s))}
+  if(isDead&&!tg.K.inf){const a=t-tg.deadT;for(let i=0;i<9;i++){const u=(a*.22+i/9)%1;cx.fillStyle=`rgba(48,46,42,${(1-u)*.45})`;cx.beginPath();cx.arc(mid+(Math.sin(i*2.1+u*3)*(1+u*3)+u*st.wind.x*3)*s,top-u*24*s,(1.2+u*5)*s+.5,0,7);cx.fill()}cx.fillStyle='rgba(255,155,45,.8)';cx.beginPath();cx.arc(mid,top+.2*s,.9*s+.4,0,7);cx.fill()}
+}
+function blast(m,q,t){
+  const a=t-m.t,s=q.s;
+  // Illumination parachute flares (spotting or FFE) — drift with wind, light the ground, no crater
+  if(st.type==='illum'){
+    if(a<0||a>32)return;
+    // Slow parachute descent from ~230 m; position (q) already includes wind drift
+    const startH=230, sink=4.2, h=Math.max(18,startH-a*sink);
+    const burn=Math.max(0,1-a/28);
+    const flareY=q.y-h*s;
+    // Soft light pool on the ground
+    const poolR=(38+h*.18)*s, poolA=.22*burn*(.55+h/280)*(m.ffe?1:.85);
+    const grd=cx.createRadialGradient(q.x,q.y,0,q.x,q.y,poolR);
+    grd.addColorStop(0,`rgba(255,244,200,${poolA})`);
+    grd.addColorStop(.45,`rgba(255,230,160,${poolA*.55})`);
+    grd.addColorStop(1,'rgba(255,220,140,0)');
+    cx.fillStyle=grd;cx.beginPath();cx.ellipse(q.x,q.y,poolR,Math.max(poolR*.28,2),0,0,7);cx.fill();
+    // Faint vertical glow column
+    const colG=cx.createLinearGradient(q.x,flareY,q.x,q.y);
+    colG.addColorStop(0,`rgba(255,245,200,${.18*burn})`);
+    colG.addColorStop(1,`rgba(255,230,160,0)`);
+    cx.fillStyle=colG;cx.fillRect(q.x-1.2*s,flareY,Math.max(2.4*s,1.5),q.y-flareY);
+    // Parachute canopy
+    const canW=5.5*s, canH=2.2*s;
+    cx.fillStyle=`rgba(230,232,220,${.75*burn})`;
+    cx.beginPath();cx.ellipse(q.x,flareY-canH*.9,canW,canH,0,Math.PI,0);cx.fill();
+    cx.strokeStyle=`rgba(180,182,170,${.5*burn})`;cx.lineWidth=Math.max(.6,s*.12);
+    cx.beginPath();cx.moveTo(q.x-canW*.85,flareY-canH*.4);cx.lineTo(q.x,flareY+1.5*s);
+    cx.moveTo(q.x+canW*.85,flareY-canH*.4);cx.lineTo(q.x,flareY+1.5*s);
+    cx.moveTo(q.x,flareY-canH*.9);cx.lineTo(q.x,flareY+1.5*s);cx.stroke();
+    // Burning flare head
+    const fr=Math.max(2.5,(2.8+Math.sin(a*9+m.seed)*.4)*s);
+    cx.fillStyle=`rgba(255,250,220,${.95*burn})`;cx.beginPath();cx.arc(q.x,flareY+1.2*s,fr,0,7);cx.fill();
+    cx.fillStyle=`rgba(255,200,80,${.7*burn})`;cx.beginPath();cx.arc(q.x,flareY+1.2*s,fr*.55,0,7);cx.fill();
+    // Small sparks
+    for(let i=0;i<5;i++){
+      const u=(a*1.7+i*.3+m.seed)%1, sp=(1.5+u*4)*s;
+      cx.fillStyle=`rgba(255,220,120,${(1-u)*.5*burn})`;
+      cx.beginPath();cx.arc(q.x+Math.sin(i*2.1+a)*sp*.8,flareY+1.2*s+u*6*s,Math.max(.6,s*.25),0,7);cx.fill();
+    }
+    return;
+  }
+  if(a>(st.type==='smoke'||st.type==='mark'?35:10))return;
+  if(a<.15){cx.fillStyle=`rgba(255,232,170,${1-a/.15})`;cx.beginPath();cx.arc(q.x,q.y-1.5*s,(m.ffe?7:4)*s+2,0,7);cx.fill()}
+  const c=st.type==='mark'?[235,92,42]:st.type==='smoke'?[205,205,190]:m.ffe?[96,84,64]:[232,230,218],big=m.ffe?1.5:1;
+  if(m.ffe&&(st.type==='smoke'||st.type==='mark')){const col=st.type==='mark'?'rgba(240,75,35,':'rgba(215,215,200,';for(let i=0;i<12;i++){const u=(a*.12+i/12)%1,rad=(5+u*23)*s;cx.fillStyle=col+`${Math.max(0,.48-a/28)})`;cx.beginPath();cx.arc(q.x+Math.sin(i*2.4+a*.25)*rad*.7,q.y-(u*30+5)*s,rad,0,7);cx.fill()}return}
+  for(let i=0;i<7;i++){
+    const u=Math.min(1,a/(3+i*.4)),r=(1.5+u*(4+i)*big)*s+.8,y=q.y-(u*(5+i*2)*big+1)*s;
+    const x=q.x+(Math.sin(m.seed+i*1.7)*(1+u*3)+a*m.wx)*s,al=Math.max(0,1-a/10)*(.6-i*.05);
+    cx.fillStyle=`rgba(${c[0]},${c[1]},${c[2]},${al})`;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill();
+  }
+  if(m.ffe&&a<.8){
+    cx.fillStyle=`rgba(40,34,26,${.8-a})`;const d=Math.max(1,.5*s);
+    for(let i=0;i<6;i++)cx.fillRect(q.x+Math.sin(m.seed*3+i)*a*9*s,q.y-(a*14-a*a*9)*s*(1+i*.2),d,d);
+  }
+}
+function reticle(F){
+  // Real M22 reticle: 5 mil small ticks, 10 mil large ticks. Calibrated so 1 mil = F * 0.001 px at current mag (8×).
+  const milPx = F * 0.001; // true angular size of 1 mil
+  const X = W/2, Y = Hc/2;
+  const c = 'rgba(14,16,9,.9)';
+  cx.strokeStyle = c;
+  cx.lineWidth = 1.4;
+  cx.beginPath();
+  // Horizontal scale (typical M22: ~±50 mils)
+  const hMax = Math.min(55, (W * 0.42) / milPx);
+  cx.moveTo(X - hMax * milPx, Y);
+  cx.lineTo(X + hMax * milPx, Y);
+  // Vertical scale, primarily downward (inverted-T style common on M22 binoculars)
+  const vMax = Math.min(70, (Hc * 0.38) / milPx);
+  cx.moveTo(X, Y);
+  cx.lineTo(X, Y + vMax * milPx);
+  // Small ticks every 5 mils, large every 10 mils
+  for (let m = 5; m <= hMax; m += 5) {
+    const L = (m % 10 === 0) ? 8 : 4;
+    const x = m * milPx;
+    cx.moveTo(X + x, Y - L); cx.lineTo(X + x, Y + L);
+    cx.moveTo(X - x, Y - L); cx.lineTo(X - x, Y + L);
+  }
+  for (let m = 5; m <= vMax; m += 5) {
+    const L = (m % 10 === 0) ? 8 : 4;
+    cx.moveTo(X - L, Y + m * milPx);
+    cx.lineTo(X + L, Y + m * milPx);
+  }
+  // Center gap so the aiming point stays clear
+  cx.moveTo(X - 5, Y); cx.lineTo(X + 5, Y);
+  cx.moveTo(X, Y - 5); cx.lineTo(X, Y + 5);
+  cx.stroke();
+  // Mil labels on the horizontal (10, 20, 30…)
+  cx.font = '600 11px Barlow,system-ui,sans-serif';
+  cx.fillStyle = 'rgba(14,16,9,.85)';
+  cx.textAlign = 'center';
+  for (let m = 10; m <= Math.min(50, hMax); m += 10) {
+    cx.fillText(m, X + m * milPx, Y - 12);
+    cx.fillText(m, X - m * milPx, Y - 12);
+  }
+  // Status text
+  cx.font = '600 13px Barlow,system-ui,sans-serif';
+  cx.fillStyle = '#e9e3c8';
+  // M22 label at top center
+  cx.textAlign = 'center';
+  cx.fillText('M22 · 5 mil / 10 mil', X, 18);
+  // Easy mode: range + bearing inside the right-eye circle, bottom right
+  if(!hard){
+    const R=Math.min(W*.3,Hc*.47);
+    const rcx=W/2+R*0.6, rcy=Hc/2;
+    const rng = st.look > .004 ? EYE / Math.tan(st.look) : 0;
+    const brg=String(Math.round(((st.yaw*3200/Math.PI)%6400+6400)%6400)%6400).padStart(4,'0');
+    cx.textAlign='right';
+    cx.fillText(`BRG ${brg}`, rcx+R-10, rcy+R-28);
+    cx.fillText(`RNG ${rng&&rng<3000?fmt(rng)+' m':'----'}`, rcx+R-10, rcy+R-12);
+  }
+}
+
+function landmark(L,q){
+  const s=q.s,H=c=>haze(c,q.zc);
+  const R=(x,y,w,h,c)=>{cx.fillStyle=H(c);cx.fillRect(q.x+x*s,q.y+y*s,Math.max(w*s,1),Math.max(h*s,1))};
+  const P=(pts,c)=>{cx.fillStyle=H(c);cx.beginPath();pts.forEach(([a,b],i)=>i?cx.lineTo(q.x+a*s,q.y+b*s):cx.moveTo(q.x+a*s,q.y+b*s));cx.closePath();cx.fill()};
+  if(L.type==='tower'){
+    P([[-3,0],[-2.2,-18],[-1.6,-18],[-2.4,0]],[72,74,66]);P([[3,0],[2.2,-18],[1.6,-18],[2.4,0]],[72,74,66]);
+    R(-2.6,-9.5,5.2,.4,[72,74,66]);R(-2.3,-15,4.6,.4,[72,74,66]);
+    R(-3.4,-24,6.8,6,[158,160,148]);R(-3.4,-19,6.8,.6,[120,122,112]);P([[-3.6,-24],[0,-26.5],[3.6,-24]],[120,122,112]);
+  }else if(L.type==='barn'){
+    const bc=L.col||[128,78,58],dk=bc.map(v=>v*.58);
+    if(L.flat){R(-6,-6.5,12,6.5,bc);R(-6.3,-7,12.6,.6,bc.map(v=>v*.8));R(-1.4,-3.8,2.8,3.8,dk);R(-4.6,-5,1.4,1.2,dk);R(3.2,-5,1.4,1.2,dk)}
+    else{R(-6,-6,12,6,bc);P([[-6.6,-6],[0,-10],[6.6,-6]],[96,92,82]);R(-1.6,-4.2,3.2,4.2,dk);R(-4.6,-4.6,1.6,1.2,dk)}
+  }else if(L.type==='mast'){
+    R(-.3,-42,.6,42,[188,188,182]);for(let i=0;i<5;i++)R(-.3,-42+i*8.4,.6,4.2,[196,76,62]);
+    cx.fillStyle='rgba(255,60,40,.9)';cx.beginPath();cx.arc(q.x,q.y-42.6*s,Math.max(1.2,.6*s),0,7);cx.fill();
+  }else{
+    R(-2.6,-3,5.2,3,L.col||[152,150,138]);R(-2.9,-3.4,5.8,.5,[112,110,102]);R(-1.2,-2.2,1,.8,[52,54,50]);R(.6,-2.4,1.1,2.4,[80,80,74]);
+  }
+}
+// Grid references: observer at (opE, opN) metres; world x = east, z = north.
+function gridOf(x,z,digits=8){const n=digits/2,u=10**(5-n),f=v=>String(Math.floor((((v%100000)+100000)%100000)/u)).padStart(n,'0');return `${f(st.opE+x)} ${f(st.opN+z)}`}
+function parseGrid(s){
+  const d=s.replace(/[\s,-]/g,'');if(!/^\d+$/.test(d)||![6,8,10].includes(d.length))return null;
+  const n=d.length/2,u=10**(5-n),half=n<5?u/2:0;
+  const wrap=v=>v>50000?v-100000:v<-50000?v+100000:v;
+  const x=wrap(+d.slice(0,n)*u+half-st.opE%100000),z=wrap(+d.slice(n)*u+half-st.opN%100000);
+  return{x,z,txt:`${d.slice(0,n)} ${d.slice(n)}`};
+}
+const milOf=(x,z)=>String(Math.round(((Math.atan2(x,z)*3200/Math.PI)%6400+6400)%6400)%6400).padStart(4,'0');
+
+function setMap(open){
+  mapS.open=open;$('mapWrap').hidden=!open;$('mapBtn').setAttribute('aria-pressed',open);$('mapBtn').textContent=open?'Close map (G)':'Open map (G)';
+  if(!open&&mapS.review)mapS.review=null;
+  if(open){const r=$('mapWrap').getBoundingClientRect();mapS.sc=Math.min(r.width/8200,r.height/8000);mapS.cx=0;mapS.cz=0;drawMap()}
+}
+function mapToWorld(px,py){return{x:mapS.cx+(px-mapS.W/2)/mapS.sc,z:mapS.cz-(py-mapS.H/2)/mapS.sc}}
+function zoomMap(f,px=mapS.W/2,py=mapS.H/2){
+  const a=mapToWorld(px,py);mapS.sc=Math.max(.1,Math.min(12,mapS.sc*f));
+  mapS.cx=a.x-(px-mapS.W/2)/mapS.sc;mapS.cz=a.z+(py-mapS.H/2)/mapS.sc;drawMap();
+}
+function drawMap(){
+  if(!mapS.open||!st)return;
+  const r=mapc.getBoundingClientRect(),w=Math.max(1,r.width),h=Math.max(1,r.height);
+  if(mapc.width!==Math.round(w*DPR)||mapc.height!==Math.round(h*DPR)){mapc.width=Math.round(w*DPR);mapc.height=Math.round(h*DPR)}
+  mapS.W=w;mapS.H=h;const m=mapx,sc=mapS.sc;m.setTransform(DPR,0,0,DPR,0,0);
+  const SX=x=>w/2+(x-mapS.cx)*sc,SY=z=>h/2-(z-mapS.cz)*sc;
+  m.fillStyle=B.mapBg;m.fillRect(0,0,w,h);
+  for(const p of patches){m.fillStyle=`rgba(${p.c[0]},${p.c[1]},${p.c[2]},.35)`;m.beginPath();m.arc(SX(p.x),SY(p.z),Math.max(1,p.r*sc),0,7);m.fill()}
+  // roads (east-west and north-south)
+  m.lineCap='round';m.lineJoin='round';
+  for(const [col,wd] of [[B.mapRoad[0],Math.max(3,(B.roadW+2)*sc)],[B.mapRoad[1],Math.max(1.5,(B.roadW-1)*sc)]]){
+    m.strokeStyle=col;m.lineWidth=wd;
+    // primary road (roughly east-west)
+    m.beginPath();for(let x=-8000;x<=8000;x+=25){const X=SX(x),Y=SY(roadZ(x));x===-8000?m.moveTo(X,Y):m.lineTo(X,Y)}m.stroke();
+    // crossing road (roughly north-south)
+    m.beginPath();for(let z=-8000;z<=8000;z+=25){const X=SX(roadX(z)),Y=SY(z);z===-8000?m.moveTo(X,Y):m.lineTo(X,Y)}m.stroke();
+  }
+  // vegetation
+  for(const o of trees){
+    if(o.kind==='bldg'){const bw=Math.max(2.5,o.w*sc),bd=Math.max(2.5,o.d*sc);m.fillStyle=`rgba(${o.c.map(v=>v*.7|0)},.9)`;m.fillRect(SX(o.x)-bw/2,SY(o.z)-bd/2,bw,bd);
+      if(o.broken&&sc>.3){m.strokeStyle='rgba(40,38,34,.6)';m.lineWidth=1;m.beginPath();m.moveTo(SX(o.x)-bw/2,SY(o.z)-bd/2);m.lineTo(SX(o.x)+bw/2,SY(o.z)+bd/2);m.stroke()}continue}
+    const c=o.kind==='rock'&&o.snow?[200,208,216]:o.kind==='bush'&&biome==='arctic'?[180,190,200]:o.c;
+    m.fillStyle=`rgba(${c[0]},${c[1]},${c[2]},${o.kind==='bush'?.75:.9})`;m.beginPath();m.arc(SX(o.x),SY(o.z),Math.max(1.2,(o.kind==='acacia'?o.r*1.3:o.r)*sc),0,7);m.fill()}
+  // grid: 1 km major lines, 100 m minor lines when zoomed in
+  const x0=mapS.cx-w/2/sc,x1=mapS.cx+w/2/sc,z0=mapS.cz-h/2/sc,z1=mapS.cz+h/2/sc;
+  const lines=(stp,col,lw,lab)=>{
+    m.strokeStyle=col;m.lineWidth=lw;m.beginPath();
+    for(let E=Math.ceil((st.opE+x0)/stp)*stp;E<=st.opE+x1;E+=stp){const X=Math.round(SX(E-st.opE))+.5;m.moveTo(X,0);m.lineTo(X,h)}
+    for(let N=Math.ceil((st.opN+z0)/stp)*stp;N<=st.opN+z1;N+=stp){const Y=Math.round(SY(N-st.opN))+.5;m.moveTo(0,Y);m.lineTo(w,Y)}
+    m.stroke();
+    if(lab){m.font='700 12px Barlow,system-ui,sans-serif';m.fillStyle='#2c3524';
+      const k=v=>String(Math.floor((v%100000)/1000)).padStart(2,'0');
+      m.textAlign='left';for(let E=Math.ceil((st.opE+x0)/stp)*stp;E<=st.opE+x1;E+=stp)m.fillText(k(E),SX(E-st.opE)+3,h-48);
+      for(let N=Math.ceil((st.opN+z0)/stp)*stp;N<=st.opN+z1;N+=stp)m.fillText(k(N),4,SY(N-st.opN)-3);}
+  };
+  if(sc>=.35)lines(100,'rgba(40,52,36,.14)',1,false);
+  lines(1000,'rgba(30,44,30,.55)',1.2,true);
+  // observer's field of view
+  m.setLineDash([6,5]);m.strokeStyle='rgba(60,50,30,.45)';m.lineWidth=1;
+  for(const a of [-1.47,1.47]){m.beginPath();m.moveTo(SX(0),SY(0));m.lineTo(SX(Math.sin(a)*3500),SY(Math.cos(a)*3500));m.stroke()}
+  // last reading
+  if(st.reading){const a=st.reading.yaw;m.strokeStyle='rgba(200,90,20,.9)';m.lineWidth=1.6;m.beginPath();m.moveTo(SX(0),SY(0));m.lineTo(SX(Math.sin(a)*3000),SY(Math.cos(a)*3000));m.stroke();
+    m.setLineDash([]);if(st.reading.d){m.fillStyle='rgba(200,90,20,.9)';m.beginPath();m.arc(SX(Math.sin(a)*st.reading.d),SY(Math.cos(a)*st.reading.d),4,0,7);m.fill()}
+    m.font='600 12px Barlow,system-ui,sans-serif';m.fillStyle='#8a3c0c';m.textAlign='left';m.fillText(`${milOf(Math.sin(a),Math.cos(a))} mils`,SX(Math.sin(a)*600)+6,SY(Math.cos(a)*600))}
+  m.setLineDash([]);
+  // where the battery is currently aimed (after the call for fire)
+  if(st.aim){const X=SX(st.aim.x),Y=SY(st.aim.z);m.strokeStyle='#d85a10';m.lineWidth=2;m.beginPath();m.moveTo(X,Y-6);m.lineTo(X+6,Y);m.lineTo(X,Y+6);m.lineTo(X-6,Y);m.closePath();m.stroke()}
+  // landmarks
+  m.font='600 12px Barlow,system-ui,sans-serif';m.textAlign='left';
+  for(const l of landmarks){const X=SX(l.x),Y=SY(l.z);m.fillStyle='#22271c';m.strokeStyle='#f1ead0';m.lineWidth=2;
+    m.beginPath();if(l.type==='mast'){m.moveTo(X,Y-7);m.lineTo(X+5,Y+5);m.lineTo(X-5,Y+5);m.closePath()}else if(l.type==='tower'){m.arc(X,Y,5,0,7)}else m.rect(X-5,Y-5,10,10);m.stroke();m.fill();
+    m.strokeStyle='rgba(241,234,208,.85)';m.lineWidth=3;m.strokeText(l.name,X+8,Y+4);m.fillText(l.name,X+8,Y+4)}
+  // OP
+  const OX=SX(0),OY=SY(0);m.fillStyle='#1d5f8c';m.strokeStyle='#fff';m.lineWidth=2;m.beginPath();m.moveTo(OX,OY-9);m.lineTo(OX+8,OY+6);m.lineTo(OX-8,OY+6);m.closePath();m.stroke();m.fill();
+  m.font='700 13px Barlow,system-ui,sans-serif';m.fillStyle='#173e5a';m.fillText('OP',OX+11,OY+5);
+  // pin
+  const pin=mapS.pin;
+  if(pin){const X=SX(pin.x),Y=SY(pin.z);m.strokeStyle='#b31d1d';m.lineWidth=2;m.beginPath();m.moveTo(X-9,Y);m.lineTo(X+9,Y);m.moveTo(X,Y-9);m.lineTo(X,Y+9);m.stroke();m.beginPath();m.arc(X,Y,5,0,7);m.stroke();
+    m.setLineDash([3,4]);m.strokeStyle='rgba(179,29,29,.6)';m.lineWidth=1;m.beginPath();m.moveTo(OX,OY);m.lineTo(X,Y);m.stroke();m.setLineDash([])}
+  // last-shot review markers (animated reveal)
+  if(mapS.review){
+    const rv=mapS.review;
+    const elapsed=(now()-rv.t0)*1000;
+    const stepMs=700;
+    const shown=Math.min(rv.pts.length,Math.floor(elapsed/stepMs));
+    // Movement path (if any)
+    if(rv.path&&rv.path.length>1){
+      m.strokeStyle='rgba(255,180,60,.7)';m.lineWidth=1.5;m.setLineDash([4,3]);
+      m.beginPath();
+      rv.path.forEach((p,i)=>{const X=SX(p.x),Y=SY(p.z);i?m.lineTo(X,Y):m.moveTo(X,Y)});
+      m.stroke();m.setLineDash([]);
+    }
+    // Start target
+    const TX=SX(rv.tx),TY=SY(rv.tz);
+    m.strokeStyle='#ff7a1a';m.lineWidth=2;m.beginPath();m.arc(TX,TY,7,0,7);m.stroke();
+    m.fillStyle='#ff7a1a';m.font='700 11px Barlow,system-ui,sans-serif';m.textAlign='center';m.fillText('TGT',TX,TY-10);
+    // End position if it moved
+    if(rv.endTx!=null&&(Math.abs(rv.endTx-rv.tx)>5||Math.abs(rv.endTz-rv.tz)>5)){
+      const EX=SX(rv.endTx),EY=SY(rv.endTz);
+      m.strokeStyle='#ffb040';m.lineWidth=1.5;m.setLineDash([2,2]);m.beginPath();m.arc(EX,EY,6,0,7);m.stroke();m.setLineDash([]);
+      m.fillStyle='#ffb040';m.font='600 10px Barlow,system-ui,sans-serif';m.fillText('END',EX,EY-9);
+    }
+    // Reveal spotting (black X) then FFE (red X) one by one
+    for(let i=0;i<shown;i++){
+      const p=rv.pts[i];
+      const X=SX(p.x),Y=SY(p.z);
+      const col=p.kind==='ffe'?'#d23a2a':'#222';
+      m.strokeStyle=col;m.lineWidth=2;
+      m.beginPath();m.moveTo(X-6,Y-6);m.lineTo(X+6,Y+6);m.moveTo(X+6,Y-6);m.lineTo(X-6,Y+6);m.stroke();
+      if(p.kind==='flare'||(p.kind==='ffe'&&rv.type==='illum')){
+        m.strokeStyle='rgba(255,220,120,.55)';m.lineWidth=1;m.setLineDash([3,2]);
+        m.beginPath();m.arc(X,Y,Math.max(5,(p.r||90)*sc),0,7);m.stroke();m.setLineDash([]);
+      }
+    }
+    m.fillStyle='rgba(18,24,18,.75)';m.fillRect(8,h-40,230,24);
+    m.fillStyle='#ece6cf';m.font='600 12px Barlow,system-ui,sans-serif';m.textAlign='left';
+    m.fillText(shown<rv.pts.length?'After-action review…':'Black X = spotting · Red X = FFE',14,h-24);
+    if(shown<rv.pts.length)requestAnimationFrame(()=>drawMap());
+  }
+  // north arrow and scale bar
+  m.fillStyle='#22271c';m.beginPath();m.moveTo(w-24,62);m.lineTo(w-16,80);m.lineTo(w-32,80);m.closePath();m.fill();m.font='700 13px Barlow,system-ui,sans-serif';m.textAlign='center';m.fillText('N',w-24,96);
+  const nice=[50,100,200,250,500,1000,2000].find(v=>v*sc>=80)||2000,bw=nice*sc,bx=w-bw-14,by=h-20;
+  m.fillStyle='rgba(241,234,208,.85)';m.fillRect(bx-6,by-18,bw+12,26);m.fillStyle='#22271c';m.fillRect(bx,by,bw,4);m.fillRect(bx,by-4,2,8);m.fillRect(bx+bw-2,by-4,2,8);
+  m.font='600 12px Barlow,system-ui,sans-serif';m.fillText(`${nice} m`,bx+bw/2,by-5);
+  $('mapInfo').innerHTML=`OP grid <b>${gridOf(0,0)}</b> · grid squares 1 km${sc>=.35?' (fine lines 100 m)':''}`;
+  const pi=$('pinInfo');
+  if(pin){const d=Math.hypot(pin.x,pin.z);pi.hidden=false;pi.innerHTML=`Pin · grid <b>${gridOf(pin.x,pin.z)}</b> · direction <b>${milOf(pin.x,pin.z)}</b> mils · distance <b>${fmt(d)}</b> m`}
+  else{pi.hidden=false;pi.textContent='Tap the map to drop a pin and read its grid, direction and distance.'}
+}
+
+function draw(t){
+  const F=st.binoc?Fb*ZOOM:Fb,hy=Hc/2-Math.tan(st.look)*F;
+  cx.setTransform(DPR,0,0,DPR,0,0);
+  const night=st.type==='illum', arcticNight=night&&biome==='arctic';
+  const g=cx.createLinearGradient(0,hy-Hc,0,hy);
+  g.addColorStop(0,arcticNight?'#0a1522':night?'#101a2b':B.sky[0]);
+  g.addColorStop(1,arcticNight?'#1a2a3a':night?'#394354':B.sky[1]);
+  cx.fillStyle=g;cx.fillRect(0,0,W,Hc);
+  // Arctic night keeps snowy ridges so the range still reads as bright snow under the flares
+  ridge(F,hy,arcticNight?'#c5d2e0':night?'#303b43':B.ridge[0][0],B.ridge[0][1],1.3,B.ridge[0][2]);
+  ridge(F,hy,arcticNight?'#a8b8c8':night?'#252f32':B.ridge[1][0],B.ridge[1][1],3.7,B.ridge[1][2]);
+  if(hy<Hc){
+    const g2=cx.createLinearGradient(0,hy,0,hy+EYE*F/60);
+    const groundStops=arcticNight
+      ?[[0,'#eef4f8'],[.03,'#e2eaf0'],[.08,'#d0dce6'],[.2,'#b8c8d6'],[.5,'#9eb0c0'],[1,'#8498a8']]
+      :night?[[0,'#343d42'],[.02,'#303a3c'],[.04,'#29332f'],[.075,'#252e29'],[.15,'#202a24'],[.4,'#1b251f'],[1,'#171f1a']]
+      :B.ground;
+    groundStops.forEach(p=>g2.addColorStop(p[0],p[1]));
+    cx.fillStyle=g2;cx.fillRect(0,Math.max(0,hy),W,Hc-Math.max(0,hy));
+  }
+
+  const flat=(x,z,r,col,a)=>{const q=proj(x,z,F,hy);if(!q)return;const rx=r*q.s,ry=Math.max(rx*EYE/q.zc*.55,.4);
+    if(q.x+rx<0||q.x-rx>W||q.y-ry>Hc||ry<.3)return;cx.fillStyle=haze(col,q.zc,a);cx.beginPath();cx.ellipse(q.x,q.y,rx,ry,0,0,7);cx.fill()};
+  // Large field / dune / snow-drift patches first
+  for(const p of patches)if(p.layer===0)flat(p.x,p.z,p.r,p.c,p.a);
+  // Mid-scale blotches and road shoulders
+  for(const p of patches)if(p.layer!==0)flat(p.x,p.z,p.r,p.c,p.a);
+  // Roads with darker edge shoulders for depth (both crossing roads)
+  {cx.lineCap='round';
+    // primary (east-west)
+    let prev=null;
+    for(let x=-8000;x<=8000;x+=8){
+      const rz=roadZ(x),q=proj(x,rz,F,hy);
+      if(q&&prev&&q.y>hy&&(q.x>-20||prev.x>-20)&&(q.x<W+20||prev.x<W+20)){
+        const lw=Math.max(1.1,B.roadW*EYE*F/(q.zc*q.zc));
+        cx.strokeStyle=haze(B.road.map(v=>Math.min(255,v+18)),q.zc,.35);
+        cx.lineWidth=lw*1.7;
+        cx.beginPath();cx.moveTo(prev.x,prev.y);cx.lineTo(q.x,q.y);cx.stroke();
+        cx.strokeStyle=haze(B.road,q.zc,.92);
+        cx.lineWidth=lw;
+        cx.beginPath();cx.moveTo(prev.x,prev.y);cx.lineTo(q.x,q.y);cx.stroke();
+      }
+      prev=q;
+    }
+    // crossing (north-south)
+    prev=null;
+    for(let z=-8000;z<=8000;z+=8){
+      const rx=roadX(z),q=proj(rx,z,F,hy);
+      if(q&&prev&&q.y>hy&&(q.x>-20||prev.x>-20)&&(q.x<W+20||prev.x<W+20)){
+        const lw=Math.max(1.1,B.roadW*EYE*F/(q.zc*q.zc));
+        cx.strokeStyle=haze(B.road.map(v=>Math.min(255,v+18)),q.zc,.35);
+        cx.lineWidth=lw*1.7;
+        cx.beginPath();cx.moveTo(prev.x,prev.y);cx.lineTo(q.x,q.y);cx.stroke();
+        cx.strokeStyle=haze(B.road,q.zc,.92);
+        cx.lineWidth=lw;
+        cx.beginPath();cx.moveTo(prev.x,prev.y);cx.lineTo(q.x,q.y);cx.stroke();
+      }
+      prev=q;
+    }
+  }
+  // Near-field surface speckles (grass, grit, snow, rubble) — only close in so cost stays low
+  for(const sp of specks){
+    const q=proj(sp.x,sp.z,F,hy);if(!q||q.zc>1100)continue;
+    const rx=sp.r*q.s,ry=Math.max(rx*.45,.35);
+    if(q.x+rx<0||q.x-rx>W||ry<.4)continue;
+    cx.fillStyle=haze(sp.c,q.zc,sp.a*(1-q.zc/1200));
+    cx.beginPath();cx.ellipse(q.x,q.y,rx,ry,0,0,7);cx.fill();
+  }
+  for(const c of st.craters)flat(c.x,c.z,c.r,B.crater,.85);
+  const vis=[];
+  for(const o of trees){const q=proj(o.x,o.z,F,hy);if(!q)continue;const mg=o.kind==='bldg'?o.w*q.s+40:80;if(q.x>-mg&&q.x<W+mg&&q.y>-5)vis.push([q.zc,0,o,q])}
+  for(const tg of st.targets){const tq=proj(tg.x,tg.z,F,hy);if(tq)vis.push([tq.zc,1,tg,tq])}
+  for(const l of landmarks){const lq=proj(l.x,l.z,F,hy);if(lq&&lq.x>-200&&lq.x<W+200)vis.push([lq.zc,3,l,lq])}
+  for(const m of st.imp){if(t<m.t)continue;const q=proj(m.x,m.z,F,hy);if(q)vis.push([q.zc-.5,2,m,q])}
+  vis.sort((a,b)=>b[0]-a[0]);
+  for(const v of vis){if(v[1]===0)tree(v[2],v[3]);else if(v[1]===1)target(v[3],t,v[2]);else if(v[1]===3)landmark(v[2],v[3]);else blast(v[2],v[3],t)}
+  if(st.aim){const q=proj(st.aim.x,st.aim.z,F,hy);if(q){cx.strokeStyle='#ff7a1a';cx.lineWidth=2;const r=5;
+    cx.beginPath();cx.moveTo(q.x,q.y-r);cx.lineTo(q.x+r,q.y);cx.lineTo(q.x,q.y+r);cx.lineTo(q.x-r,q.y);cx.closePath();cx.stroke()}}
+  if(st.binoc){cx.drawImage(mk,0,0,W,Hc);reticle(F)}
+  else{
+    cx.strokeStyle='rgba(20,20,10,.75)';cx.lineWidth=1;cx.beginPath();
+    cx.moveTo(W/2-8,Hc/2);cx.lineTo(W/2+8,Hc/2);cx.moveTo(W/2,Hc/2-8);cx.lineTo(W/2,Hc/2+8);cx.stroke();
+    if(!st.aim){const msg='Drag to look around · raise binoculars to zoom';cx.font='600 13px Barlow,system-ui,sans-serif';
+      const w=cx.measureText(msg).width+20;cx.fillStyle='rgba(20,24,14,.7)';cx.fillRect(W/2-w/2,Hc-36,w,26);
+      cx.fillStyle='#ece6cf';cx.textAlign='center';cx.fillText(msg,W/2,Hc-18)}
+  }
+}
+
+function tick(t){
+  // Move targets that are marked as moving
+  if(st.moving&&st.targets[0]&&!st.targets[0].dead){
+    const dt=Math.min(0.05,t-(st.lastTick||t));
+    st.lastTick=t;
+    const sp=st.moveSpd||2;
+    st.targets[0].x += Math.sin(st.moveAng)*sp*dt;
+    st.targets[0].z += Math.cos(st.moveAng)*sp*dt;
+    st.tx=st.targets[0].x; st.tz=st.targets[0].z;
+    // Record path every ~10 m
+    const last=st.path[st.path.length-1];
+    if(!last||Math.hypot(st.tx-last.x,st.tz-last.z)>10)st.path.push({x:st.tx,z:st.tz});
+  }
+  for(const m of st.imp){
+    // Parachute flares drift with the wind after deploy
+    if(st.type==='illum'&&m.landed){
+      const age=t-m.t;
+      m.x=m.ox+(m.wx||0)*age;
+      m.z=m.oz+(m.wz||0)*age;
+      // Coverage can occur any time the light pool is over the target
+      if(m.ffe&&Math.hypot(m.x-st.tx,m.z-st.tz)<90)st.hits=Math.max(st.hits,1);
+    }
+    if(!m.landed&&t>=m.t){
+      m.landed=true;
+      const isIllumFlare=st.type==='illum';
+      // Parachute flares do not crater the ground
+      if(!isIllumFlare)st.craters.push({x:m.x,z:m.z,r:m.ffe?4:1.8});
+      if(m.ffe){const dist=Math.hypot(m.x-st.tx,m.z-st.tz);if(st.type==='he'){const tg=st.targets[0];if(!tg.dead&&dist<=50){tg.hits=(tg.hits||0)+1;if(tg.hits>=(tg.need||1)){tg.dead=st.dead=true;tg.deadT=st.deadT=t;st.success=true}else{say('ro',`Hit. ${tg.hits}/${tg.need} on the ${tg.K.name}.`);}}}
+        else if(st.type==='multi'||st.type==='wave'){for(const tg of st.targets)if(!tg.dead&&Math.hypot(m.x-tg.x,m.z-tg.z)<(st.type==='wave'?50:tg.hr*1.5)){tg.dead=true;tg.deadT=t;if(st.type==='wave')say('ro',`Target down. ${st.targets.filter(t=>t.dead).length}/${st.waveTotal||5} destroyed.`)}}
+        else if(st.type==='smoke'&&dist<65)st.hits++;else if(st.type==='mark'&&dist<35)st.hits++;else if(st.type==='illum'&&dist<110)st.hits++;}
+      else{st.busy=false;report(m);ui()}
+    }
+    if(m.landed&&!m.heard&&t>=m.t+m.d/343){
+      m.heard=true;
+      // Soft pop for parachute flare deploy instead of a heavy boom
+      if(st.type==='illum'){if(sound&&ac){try{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=180;g.gain.value=.08*Math.min(1,400/m.d);o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);o.stop(ac.currentTime+.26)}catch(e){}}}
+      else boom(m.d,m.ffe);
+    }
+  }
+  st.imp=st.imp.filter(m=>t-m.t<(st.type==='smoke'||st.type==='mark'?36:st.type==='illum'?34:12));
+  if(st.ffe&&!st.done&&t>=st.ffeEnd){
+    // Check if this FFE achieved the objective
+    let success=false;
+    if(st.type==='he')success=st.targets[0]&&st.targets[0].dead;
+    else if(st.type==='multi')success=st.targets.every(tg=>tg.dead);
+    else if(st.type==='wave'){
+      const alive=st.targets.filter(tg=>!tg.dead).length;
+      const killed=st.targets.filter(tg=>tg.dead).length;
+      const elapsed=st.t0?now()-st.t0:0;
+      const ffeUsed=st.ffeCount||0;
+      // Lose conditions
+      if(elapsed>600){st.waveFail='time';success=false;finish();return}
+      if(ffeUsed>12){st.waveFail='ammo';success=false;finish();return}
+      if(alive===0&&killed<(st.waveTotal||5)){
+        const sc=st.sector;
+        const last=st.targets.filter(tg=>tg.dead).pop();
+        if(last)st.kp={x:last.x,z:last.z,name:'previous target'};
+        for(let i=0;i<Math.min(2, (st.waveTotal||5)-killed);i++){
+          const ba=sc.center+rnd(-sc.half,sc.half);
+          const bd=rnd(700,2800);
+          st.targets.push(makeTarget($('targetType').value,Math.sin(ba)*bd,Math.cos(ba)*bd));
+        }
+        st.wave=(st.wave||1)+1;
+        st.cffSent=false;st.cffReady=false;st.aim=null;st.shots=0;
+        say('ro',`Wave ${st.wave}. New targets. Send a new call for fire — shift from previous target, or use direction/distance, grid, or a map pin. ${killed}/${st.waveTotal||5} down · ${Math.max(0,Math.round(600-elapsed))}s left.`);
+        success=false;ui();
+      }else success=killed>=(st.waveTotal||5);
+    }
+    else if(st.type==='illum')success=st.hits>=1;
+    else success=st.hits>=(st.type==='smoke'?4:4);
+    st.ffeCount=(st.ffeCount||0)+1;
+    if(success)finish();
+    else{
+      st.ffe=false;
+      say('radio',`“Battery: End of mission, over.” No effect. You may adjust and fire for effect again (${st.ffeCount} FFE used).`);
+      ui();
+    }
+  }
+  if(t-lastClk>.25){lastClk=t;const e=st.t0?Math.floor((st.t1||t)-st.t0):0;$('clk').textContent=`${Math.floor(e/60)}:${String(e%60).padStart(2,'0')}`}
+}
+function loop(){const t=now();tick(t);draw(t);requestAnimationFrame(loop)}
+
+function say(w,txt){
+  const names={you:'You',bat:'Battery',ro:'Range control',sys:'Tip',radio:'Radio'};
+  st.log.unshift({w,txt});st.log=st.log.slice(0,16);
+  $('log').innerHTML=st.log.map(l=>`<li class="${l.w}"><b>${names[l.w]||'Radio'}</b>${l.txt}</li>`).join('');
+  // Latest message also shows on the view, so it can be read without scrolling to the log.
+  const tk=$('ticker');tk.className=`ticker on ${w}`;tk.innerHTML=`<b>${names[w]||'Radio'}</b>${txt}`;
+  clearTimeout(say.t);say.t=setTimeout(()=>tk.classList.remove('on'),w==='ro'?9000:5500);
+}
+function ui(){
+  const p=st.pend,parts=[];
+  if(p.lr)parts.push(`${p.lr>0?'Right':'Left'} ${Math.abs(p.lr)}`);
+  if(p.df)parts.push(`${p.df>0?'Add':'Drop'} ${Math.abs(p.df)}`);
+  $('pd').innerHTML=parts.length?parts.join('<br>'):'<span class="dim">No change</span>';
+  const lock=st.busy||st.ffe;
+  $('send').disabled=lock||!st.aim||!st.cffReady||st.shots>=MAXR;
+  // Illumination can fire for effect immediately after the call for fire — no spotting round required
+  $('ffe').disabled=lock||!st.cffReady||(st.type!=='illum'&&st.shots<1);
+  $('mark').disabled=st.ffe;
+  $('cff').disabled=lock||st.cffSent;
+  $('dirIn').disabled=$('disIn').disabled=$('gridIn').disabled=$('kpLr').disabled=$('kpAd').disabled=st.cffSent||st.ffe;
+  document.querySelectorAll('[data-loc]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.loc===locMode);b.disabled=st.cffSent||st.ffe});
+  $('polarBox').hidden=locMode!=='polar';$('gridBox').hidden=locMode!=='grid';$('shiftBox').hidden=locMode!=='shift';
+  const kp=$('kpStatus');
+  if(kp){
+    if(st.kp)kp.textContent=`Known point: grid ${gridOf(st.kp.x,st.kp.z)} (${st.kp.name||'KP'})`;
+    else kp.textContent='No known point set. Drop a map pin or fire a spotting round first.';
+  }
+  for(const id of ['far','near','left','right','clr'])$(id).disabled=st.ffe;
+  $('bino').setAttribute('aria-pressed',st.binoc);$('bino').textContent=st.binoc?'Lower binoculars':'Raise binoculars';
+  $('rounds').textContent=`${st.shots}/${MAXR}`;$('best').textContent=best?fmt(best):'—';
+  $('ws').textContent=Math.round(st.wind.s);$('wa').style.transform=`rotate(${Math.atan2(st.wind.x,st.wind.z)*180/Math.PI}deg)`;
+  $('mode').textContent=hard?'Mode: Hard':'Mode: Easy';$('snd').textContent=sound?'Sound on':'Sound off';
+  $('send').textContent=st.type==='illum'?'Send illumination (spot)':'Send spotting round';
+  $('ffe').textContent=st.type==='he'||st.type==='multi'||st.type==='wave'?`Fire for effect (${salvo})`:st.type==='smoke'?`Fire smoke (${salvo})`:st.type==='illum'?`Fire illumination (${salvo})`:`Fire marking (${salvo})`;
+  document.querySelectorAll('[data-step]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.step===step));
+  document.querySelectorAll('[data-salvo]').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.salvo===salvo);b.disabled=st.ffe});
+}
+
+function audio(){
+  if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){ac=null}}
+  if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});
+}
+function boom(dist,big){
+  if(!ac||!sound)return;
+  try{
+    const dur=1.8,b=ac.createBuffer(1,Math.floor(ac.sampleRate*dur),ac.sampleRate),d=b.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+    const s=ac.createBufferSource();s.buffer=b;
+    const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=big?240:420;
+    const g=ac.createGain();g.gain.value=Math.min(1.2,(big?1.6:.9)*500/dist);
+    s.connect(f);f.connect(g);g.connect(ac.destination);s.start();
+  }catch(e){}
+}
+
+function look(dy,dp){
+  // Full 6400-mil traverse — yaw wraps; no ±54° clamp
+  st.yaw=st.yaw+dy;
+  const twoPi=Math.PI*2;
+  st.yaw=((st.yaw%twoPi)+twoPi)%twoPi;
+  if(st.yaw>Math.PI)st.yaw-=twoPi; // keep in (-π, π] for stable trig
+  st.look=Math.max(-.03,Math.min(.2,st.look+dp));
+}
+function tog(){audio();st.binoc=!st.binoc;ui()}
+function mark(){
+  audio();if(st.ffe)return;
+  if(!st.binoc){say('sys','Raise the binoculars first. Readings are taken from the reticle centre.');return}
+  if(st.look<=.004){say('sys','Put the reticle on the ground to take a reading.');return}
+  const d=Math.min(3000,EYE/Math.tan(st.look));
+  if(!st.t0)st.t0=now();
+  st.reading={yaw:st.yaw,d:hard?null:d};
+  say('you',`Reading: direction ${mil()} mils${hard?'':`, distance ${fmt(d)} m (grid ${gridOf(Math.sin(st.yaw)*d,Math.cos(st.yaw)*d)})`}.${st.cffSent?'':hard?' The bearing line is plotted on the map.':' Enter it in the target location boxes.'}`);ui();drawMap();
+}
+const mil=()=>String(Math.round(((st.yaw*3200/Math.PI)%6400+6400)%6400)%6400).padStart(4,'0');
+function adj(lr,df){audio();if(st.ffe)return;st.pend.lr+=lr*step;st.pend.df+=df*step;ui()}
+function applyPend(){
+  const p=st.pend;if(!p.lr&&!p.df)return'';
+  const d=Math.hypot(st.aim.x,st.aim.z),fx=st.aim.x/d,fz=st.aim.z/d;
+  st.aim.x+=fz*p.lr+fx*p.df;st.aim.z+=-fx*p.lr+fz*p.df;
+  const s=[p.lr?`${p.lr>0?'right':'left'} ${Math.abs(p.lr)}`:'',p.df?`${p.df>0?'add':'drop'} ${Math.abs(p.df)}`:''].filter(Boolean).join(', ');
+  st.pend={lr:0,df:0};return s;
+}
+const tof=()=>3+Math.hypot(st.aim.x,st.aim.z)/700;
+function fire(x,z,ffe,delay){
+  // Parachute flares drift with the wind; HE/smoke use a lighter drift on their smoke only
+  const drift=st.type==='illum'?0.55:0.35;
+  st.imp.push({x,z,ox:x,oz:z,ffe,t:now()+tof()+delay,d:Math.hypot(x,z),seed:Math.random()*9,
+    wx:st.wind.x*drift,wz:st.wind.z*drift,landed:false,heard:false});
+}
+function callForFire(){
+  audio();
+  if(st.cffSent||st.busy||st.ffe)return;
+  let ax,az,locLine;
+  if(locMode==='shift'){
+    if(!st.kp){say('sys','Set a known point first (map pin or last splash).');return}
+    const lr=parseFloat($('kpLr').value)||0, ad=parseFloat($('kpAd').value)||0;
+    if(Math.abs(lr)>2000||Math.abs(ad)>2000){say('sys','Shift offsets must be between –2000 and 2000 m.');return}
+    // Convert left/right + add/drop into world offset relative to the OP→KP bearing
+    const d=Math.hypot(st.kp.x,st.kp.z)||1, fx=st.kp.x/d, fz=st.kp.z/d;
+    ax=st.kp.x + fz*lr + fx*ad;
+    az=st.kp.z + -fx*lr + fz*ad;
+    locLine=`Shift from ${st.kp.name||'known point'} ${gridOf(st.kp.x,st.kp.z)}, ${lr?`${lr>0?'right':'left'} ${Math.abs(lr)}`:'no lateral'}, ${ad?`${ad>0?'add':'drop'} ${Math.abs(ad)}`:'no range change'}`;
+  }else if(locMode==='grid'){
+    const g=parseGrid($('gridIn').value),gd=g?Math.hypot(g.x,g.z):0,bad=!g||gd<100||gd>3000;
+    $('gridIn').setAttribute('aria-invalid',bad);
+    if(bad){say('sys',g?`Grid ${g.txt} is ${fmt(gd)} m from your OP. It must be 100–3000 m away.`:'Enter a 6, 8 or 10-digit grid, for example 4412 2295.');$('gridIn').focus();return}
+    ax=g.x;az=g.z;locLine=`Grid ${g.txt}`;
+  }else{
+    const dv=$('dirIn').value.trim(),rv=$('disIn').value.trim().replace(/,/g,'');
+    const dirM=/^\d{1,4}$/.test(dv)?+dv:NaN,range=/^\d{1,5}$/.test(rv)?+rv:NaN;
+    const badD=!(dirM>=0&&dirM<6400),badR=!(range>=100&&range<=3000);
+    $('dirIn').setAttribute('aria-invalid',badD);$('disIn').setAttribute('aria-invalid',badR);
+    if(badD||badR){say('sys',`Enter ${badD?'a direction from 0 to 6399 mils':''}${badD&&badR?' and ':''}${badR?'a distance from 100 to 3000 m':''} before transmitting.`);(badD?$('dirIn'):$('disIn')).focus();return}
+    const yaw=(dirM>3200?dirM-6400:dirM)*Math.PI/3200;
+    ax=Math.sin(yaw)*range;az=Math.cos(yaw)*range;locLine=`Direction ${String(dirM).padStart(4,'0')} mils, distance ${fmt(range)} metres`;
+  }
+  st.aim={x:ax,z:az};st.pend={lr:0,df:0};drawMap();
+  if(!st.t0)st.t0=now();
+  st.cffSent=true;
+  const T0=st.targets[0];
+  const targetText=st.type==='he'?`${cap(T0.K.name)}${T0.view?`, ${T0.view} view`:''}`:st.type==='multi'?'Three targets in a group':st.type==='wave'?'Sector target':st.type==='smoke'?'Smoke-screen reference point':st.type==='illum'?'Illumination area':'Marking point';
+  const ammo=st.type==='he'||st.type==='multi'||st.type==='wave'?'HE':st.type==='smoke'?'SMOKE':st.type==='illum'?'ILLUMINATION':'MARKING SMOKE';
+  const isIllum=st.type==='illum';
+  const lines=[
+    'Observer identification: “Spotter 1, this is Range Observer.”',
+    isIllum?`Warning order: “Illumination, ${ammo}.”`:`Warning order: “Adjust fire, ${ammo}, one spotting round.”`,
+    `Target location: “${locLine}.”`,
+    `Target description: “${targetText}.”`,
+    `Method of engagement: “${ammo}; training mission, observe and report.”`,
+    isIllum?'Method of fire/control: “Spotting flare or fire for effect when ready.”':'Method of fire/control: “One round, wait for my correction.”'
+  ];
+  say('you','CALL FOR FIRE — transmitting six lines:');
+  lines.forEach((line,i)=>setTimeout(()=>say('you',`${i+1}. ${line}`),i*420));
+  setTimeout(()=>say('radio','“Spotter 1, this is Battery. Call for fire received, target data read back. Stand by.”'),lines.length*420+250);
+  setTimeout(()=>{st.cffReady=true;say('bat',isIllum?'“Battery ready. Spotting flare or fire illumination when ready.”':'“Battery ready. Send your spotting round when ready.”');ui()},lines.length*420+850);
+  ui();
+}
+
+function ranging(){
+  audio();
+  if(!st.aim){say('sys','Enter a grid or a direction and distance, then transmit the call for fire.');return}
+  if(!st.cffReady){say('sys','Transmit the six-line call for fire and wait for the battery readback first.');return}
+  if(st.busy||st.ffe)return;
+  if(st.shots>=MAXR){say('bat','No spotting rounds left. Fire for effect when ready.');return}
+  const d=applyPend();st.shots++;
+  const isIllum=st.type==='illum';
+  say('you',d?`Correction: ${d}. ${isIllum?'Illumination spotting round.':'Send another spotting round.'}`:(isIllum?'Illumination spotting round, over.':'Shot, over.'));
+  const flight=tof();
+  fire(st.aim.x+st.off.x+gauss()*6,st.aim.z+st.off.z+gauss()*6,false,0);st.busy=true;
+  say('radio',`“Battery: SHOT. Round ${st.shots} is away.”`);
+  setTimeout(()=>say('radio',isIllum?'“Battery: Flare deployed, over.”':'“Battery: SPLASH, over.”'),Math.max(700,(flight-1.2)*1000));ui();
+}
+function rel(x,z){const d=Math.hypot(st.tx,st.tz),fx=st.tx/d,fz=st.tz/d,dx=x-st.tx,dz=z-st.tz;return{lr:dx*fz-dz*fx,df:dx*fx+dz*fz}}
+function report(m){
+  if(hard){say('bat',st.type==='illum'?'Flare deployed. Send your correction.':'Spotting round down. Send your correction.');return}
+  const r=rel(m.x,m.z),lr=Math.round(r.lr/10)*10,df=Math.round(r.df/10)*10;
+  if(st.type==='illum'){
+    say('ro',`“Flare deployed.” ${Math.abs(lr)} m ${lr<0?'left':'right'} and ${Math.abs(df)} m ${df<0?'short':'long'} of the target. Flare will drift with the wind.`);
+  }else{
+    say('ro',`“Splash observed.” Round landed ${Math.abs(lr)} m ${lr<0?'left':'right'} and ${Math.abs(df)} m ${df<0?'short':'long'} of the target.`);
+  }
+}
+function ffe(){
+  audio();if(!st.aim||!st.cffReady||st.busy||st.ffe)return;
+  if(st.type!=='illum'&&st.shots<1)return;
+  const d=applyPend();
+  const n=Math.max(1,Math.min(6,salvo|0));
+  if(st.type==='illum')say('you',d?`Correction: ${d}. Illumination, ${n} rounds, fire for effect, over.`:`Illumination, ${n} rounds, fire for effect, over.`);
+  else say('you',d?`Correction: ${d}. ${n} rounds, fire for effect, over.`:`${n} rounds, fire for effect, over.`);
+  st.ffe=true;st.t1=now();
+  for(let i=0;i<n;i++)fire(st.aim.x+st.off.x+gauss()*14,st.aim.z+st.off.z+gauss()*14,true,i*.45);
+  // Illumination flares burn for a long time; give the player a moment to watch them descend
+  st.ffeEnd=now()+tof()+n*.45+(st.type==='illum'?9:2.2);
+  const flight=tof();say('radio',`“Battery: SHOT. ${n}-round mission salvo is away.”`);
+  setTimeout(()=>say('radio',st.type==='illum'?'“Battery: Flares deployed, over.”':'“Battery: SPLASH, over.”'),Math.max(700,(flight+1.0)*1000));ui();
+}
+function finish(){
+  st.done=true;const secs=Math.round(st.t1-st.t0);let score=0,near=1e9;
+  // Closest FFE impact (craters for HE/smoke/mark; flare ground positions for illumination)
+  for(const c of st.craters)if(c.r>3)near=Math.min(near,Math.hypot(c.x-st.tx,c.z-st.tz));
+  if(st.type==='illum'){
+    for(const m of st.imp)if(m.ffe)near=Math.min(near,Math.hypot(m.x-st.tx,m.z-st.tz));
+  }
+  const ffeN=Math.max(1,st.ffeCount||1);
+  // Base 1000; each extra FFE deducts 20%
+  const base=Math.round(1000*Math.pow(0.8,ffeN-1));
+  let title='',detail='',message='';
+  if(st.type==='he'){
+    const K=st.targets[0].K,nm=cap(K.name),tg=st.targets[0];
+    const need=tg.need||1, got=tg.hits||0;
+    st.success=tg.dead||got>=need;
+    if(st.success){
+      const distPenalty=Math.round(Math.max(0,near)*6);
+      score=Math.max(50,base-distPenalty);
+      title=`${nm} ${K.done}`;
+      detail=`${fmt(score)} pts · ${ffeN} FFE · ${got}/${need} hits · ${fmt(near)} m`;
+      message=`${nm} destroyed. ${ffeN>1?`${ffeN} fire-for-effect missions.`:''}`;
+    }else{
+      score=Math.max(0,Math.round(base*0.3*got/need));
+      title=`${nm} ${K.fail}`;
+      detail=`${got}/${need} hits · closest ${fmt(near)} m`;
+      message=`${nm} survived.`;
+    }
+  }
+  else if(st.type==='multi'||st.type==='wave'){
+    const count=st.targets.filter(x=>x.dead).length;
+    const total=st.type==='wave'?(st.waveTotal||5):st.targets.length;
+    st.success=st.type==='wave'?!st.waveFail&&count>=total:count>=total;
+    score=st.success?Math.round(base*count/total):Math.round(base*count/total*0.4);
+    title=st.waveFail==='time'?'Time expired':st.waveFail==='ammo'?'Too many fire missions':st.success?'Sector cleared':`${count} of ${total} targets destroyed`;
+    detail=`${fmt(score)} pts · ${ffeN} FFE`;
+    message=st.waveFail==='time'?'Time ran out.':st.waveFail==='ammo'?'Exceeded 12 fire-for-effect missions.':`${count} of ${total} targets destroyed.`;
+  }
+  else if(st.type==='illum'){
+    const coverR=90;
+    st.success=st.hits>=1||near<=coverR;
+    if(st.success&&st.hits<1)st.hits=1;
+    score=st.success?Math.max(50,base-Math.round(Math.max(0,near-coverR)*3)):Math.max(0,Math.round(base*0.2));
+    title=st.success?'Area illuminated':'Illumination missed';
+    detail=`${fmt(score)} pts · ${ffeN} FFE · closest ${near<1e8?fmt(near)+' m':'—'}`;
+    message=st.success?'Target area covered.':'Flares did not cover the target.';
+  }
+  else{
+    const needed=4;
+    st.success=st.hits>=needed;
+    score=st.success?Math.max(50,base-Math.round(Math.max(0,near-(st.type==='smoke'?65:35))*2)):Math.round(base*st.hits/needed*0.4);
+    title=st.success?({smoke:'Smoke screen established',mark:'Target marked'}[st.type]):({smoke:'Smoke screen misplaced',mark:'Marking smoke off target'}[st.type]);
+    detail=`${fmt(score)} pts · ${ffeN} FFE · ${st.hits} effective`;
+    message=st.success?'Mission objective achieved.':'Mission objective not met.';
+  }
+  if(score>best){best=score;try{localStorage.setItem('sp-best',best)}catch(e){}}
+  $('rt').textContent=title;$('rs').textContent=detail;
+  $('rd').textContent=`${st.shots} spotting round${st.shots!==1?'s':''} · ${secs} s${hard?' · hard mode':''}`;
+  $('result').hidden=false;say(st.success?'ro':'bat',message);ui();
+  // Full mission review: original target, spotting impacts (black), FFE impacts (red)
+  const review=[];
+  for(const m of st.imp){
+    if(m.landed)review.push({x:m.x,z:m.z,kind:m.ffe?'ffe':'spot',r:m.ffe&&st.type==='illum'?90:0});
+  }
+  mapS.review={pts:review,tx:st.startTx||st.tx,tz:st.startTz||st.tz,endTx:st.tx,endTz:st.tz,path:st.path||[],type:st.type,t0:now()};
+  setMap(true);
+  // Zoom in tight on impacts + target path
+  const pts=[...review,{x:st.startTx||st.tx,z:st.startTz||st.tz},{x:st.tx,z:st.tz},...(st.path||[])];
+  let minX=pts[0].x,maxX=pts[0].x,minZ=pts[0].z,maxZ=pts[0].z;
+  for(const p of pts){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z)}
+  const span=Math.max(80,maxX-minX,maxZ-minZ);
+  const r=$('mapWrap').getBoundingClientRect();
+  mapS.cx=(minX+maxX)/2;mapS.cz=(minZ+maxZ)/2;
+  mapS.sc=Math.min(8,Math.max(1.5,Math.min(r.width,r.height)/(span*1.6)));
+  drawMap();
+  // Auto-close after the review animation finishes (plus a short hold)
+  const animMs=Math.max(1800,review.length*700+1200);
+  setTimeout(()=>{if(mapS.review){mapS.review=null;setMap(false)}},animMs);
+}
+
+cv.addEventListener('pointerdown',e=>{audio();drag={x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const F=st.binoc?Fb*ZOOM:Fb;look(-(e.clientX-drag.x)/F,-(e.clientY-drag.y)/F);drag={x:e.clientX,y:e.clientY}});
+const endDrag=()=>{drag=null};cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('dblclick',tog);
+cv.addEventListener('wheel',e=>{e.preventDefault();const b=e.deltaY<0;if(b!==st.binoc){st.binoc=b;ui()}},{passive:false});
+addEventListener('keydown',e=>{
+  const k=e.key,tn=e.target.tagName;if(tn==='BUTTON'&&(k==='Enter'||k===' '))return;
+  if(tn==='INPUT'){if(k==='Enter'){e.preventDefault();callForFire()}return}
+  if(tn==='SELECT')return;
+  if(k==='g'||k==='G'){e.preventDefault();audio();setMap(!mapS.open);return}
+  if(mapS.open){if(k==='Escape'){setMap(false)}else if(k==='+'||k==='='){zoomMap(1.5)}else if(k==='-'){zoomMap(1/1.5)}return}
+  const F=st.binoc?Fb*ZOOM:Fb,s=14/F;
+  const map={b:tog,m:mark,f:ffe,Enter:ranging,ArrowLeft:()=>adj(-1,0),ArrowRight:()=>adj(1,0),ArrowUp:()=>adj(0,1),ArrowDown:()=>adj(0,-1),
+    a:()=>look(-s,0),d:()=>look(s,0),w:()=>look(0,-s),s:()=>look(0,s)};
+  const fn=map[k]||map[k.toLowerCase()];if(fn){e.preventDefault();fn()}
+});
+$('bino').onclick=tog;$('mark').onclick=mark;$('cff').onclick=callForFire;$('send').onclick=ranging;$('ffe').onclick=ffe;
+$('far').onclick=()=>adj(0,1);$('near').onclick=()=>adj(0,-1);$('left').onclick=()=>adj(-1,0);$('right').onclick=()=>adj(1,0);
+$('clr').onclick=()=>{st.pend={lr:0,df:0};ui()};
+document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{step=+b.dataset.step;ui()});
+document.querySelectorAll('[data-salvo]').forEach(b=>b.onclick=()=>{salvo=+b.dataset.salvo;ui()});
+$('new').onclick=$('next').onclick=()=>{audio();newMission()};
+$('missionType').onchange=$('targetType').onchange=()=>{audio();newMission()};
+$('terrain').onchange=()=>{try{localStorage.setItem('sp-terrain',$('terrain').value)}catch(e){}audio();newMission()};
+try{const tv=localStorage.getItem('sp-terrain');if(tv&&[...$('terrain').options].some(o=>o.value===tv))$('terrain').value=tv}catch(e){}
+$('mode').onclick=()=>{hard=!hard;try{localStorage.setItem('sp-hard',hard?'1':'0')}catch(e){}say('sys',hard?'Hard mode: no rangefinder, no marker panel, no impact reports.':'Easy mode: rangefinder, marker panel and impact reports are on.');ui()};
+
+// Full-screen landscape mode with side tabs
+const fsBtn=$('fsBtn'),fsOverlay=$('fsOverlay');
+let fsOpen=null;
+function setFS(on){
+  document.body.classList.toggle('fs',on);
+  fsOverlay.hidden=!on;
+  fsBtn.setAttribute('aria-pressed',on);
+  fsBtn.textContent=on?'Exit full screen':'Full screen';
+  if(on){
+    if(!fsOpen)openFSTab('adj');
+    // Prefer landscape in full screen
+    if(screen.orientation&&screen.orientation.lock){
+      screen.orientation.lock('landscape').catch(()=>{});
+    }
+  }else{
+    fsOpen=null;
+    document.querySelectorAll('.fsPanel').forEach(p=>p.hidden=true);
+    document.querySelectorAll('.fsTabs button').forEach(b=>b.setAttribute('aria-pressed','false'));
+    if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();
+  }
+  setTimeout(()=>window.dispatchEvent(new Event('resize')),50);
+}
+function openFSTab(name){
+  const was=fsOpen===name;
+  fsOpen=was?null:name;
+  document.querySelectorAll('.fsPanel').forEach(p=>p.hidden=true);
+  document.querySelectorAll('.fsTabs button').forEach(b=>b.setAttribute('aria-pressed','false'));
+  if(!was){
+    const p=$('fs'+name.charAt(0).toUpperCase()+name.slice(1));
+    if(p){p.hidden=false}
+    const btn=document.querySelector(`.fsTabs button[data-tab="${name}"]`);
+    if(btn)btn.setAttribute('aria-pressed','true');
+    syncFS();
+  }
+}
+function syncFS(){
+  // Mirror key controls into the full-screen panels
+  if($('fsStep').children.length===0){
+    for(const s of [25,50,100]){const b=document.createElement('button');b.textContent=s+' m';b.onclick=()=>{step=s;ui();syncFS()};$('fsStep').appendChild(b)}
+  }
+  if($('fsSalvo').children.length===0){
+    for(const s of [2,4,6]){const b=document.createElement('button');b.textContent=s;b.onclick=()=>{salvo=s;ui();syncFS()};$('fsSalvo').appendChild(b)}
+  }
+  $('fsPd').innerHTML=$('pd').innerHTML;
+  $('fsSend').disabled=$('send').disabled;
+  $('fsFfe').disabled=$('ffe').disabled;
+  $('fsCffBtn').disabled=$('cff').disabled;
+  $('fsBino').textContent=$('bino').textContent;
+  $('fsMode').textContent=$('mode').textContent;
+  $('fsSnd').textContent=$('snd').textContent;
+  // Copy select options once
+  const copySel=(src,dst)=>{if(dst.options.length)return;for(const o of src.options){const n=o.cloneNode(true);dst.appendChild(n)}dst.value=src.value;dst.onchange=()=>{src.value=dst.value;src.dispatchEvent(new Event('change'))}};
+  copySel($('missionType'),$('fsMission'));
+  copySel($('targetType'),$('fsTarget'));
+  copySel($('terrain'),$('fsTerrain'));
+  copySel($('theme'),$('fsTheme'));
+}
+fsBtn.onclick=()=>setFS(!document.body.classList.contains('fs'));
+document.querySelectorAll('.fsTabs button').forEach(b=>b.onclick=()=>openFSTab(b.dataset.tab));
+$('fsFar').onclick=()=>adj(0,1);
+$('fsNear').onclick=()=>adj(0,-1);
+$('fsLeft').onclick=()=>adj(-1,0);
+$('fsRight').onclick=()=>adj(1,0);
+$('fsSend').onclick=()=>$('send').click();
+$('fsFfe').onclick=()=>$('ffe').click();
+$('fsCffBtn').onclick=()=>{
+  // Sync FS inputs into the main form before transmitting
+  if(locMode==='polar'){$('dirIn').value=$('fsDir').value;$('disIn').value=$('fsDis').value}
+  else if(locMode==='grid')$('gridIn').value=$('fsGridIn').value;
+  else if(locMode==='shift'){$('kpLr').value=$('fsKpLr').value;$('kpAd').value=$('fsKpAd').value}
+  $('cff').click();
+};
+document.querySelectorAll('[data-fsloc]').forEach(b=>b.onclick=()=>{
+  locMode=b.dataset.fsloc;
+  document.querySelectorAll('[data-loc]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.loc===locMode));
+  $('polarBox').hidden=locMode!=='polar';$('gridBox').hidden=locMode!=='grid';$('shiftBox').hidden=locMode!=='shift';
+  $('fsPolar').hidden=locMode!=='polar';$('fsGrid').hidden=locMode!=='grid';$('fsShift').hidden=locMode!=='shift';
+  ui();
+});
+$('fsSetKpPin').onclick=()=>$('setKpPin').click();
+$('fsSetKpSplash').onclick=()=>$('setKpSplash').click();
+// Keep FS location fields in sync
+const syncLoc=()=>{
+  $('fsDir').value=$('dirIn').value;$('fsDis').value=$('disIn').value;
+  $('fsGridIn').value=$('gridIn').value;
+  $('fsKpLr').value=$('kpLr').value;$('fsKpAd').value=$('kpAd').value;
+  $('fsPolar').hidden=locMode!=='polar';$('fsGrid').hidden=locMode!=='grid';$('fsShift').hidden=locMode!=='shift';
+  document.querySelectorAll('[data-fsloc]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fsloc===locMode));
+  if($('fsKpStatus'))$('fsKpStatus').textContent=$('kpStatus').textContent;
+};
+const _ui2=ui;ui=function(){_ui2();if(document.body.classList.contains('fs')){syncFS();syncLoc()}};
+$('fsBino').onclick=()=>$('bino').click();
+$('fsMark').onclick=()=>$('mark').click();
+$('fsMap').onclick=()=>$('mapBtn').click();
+$('fsMode').onclick=()=>$('mode').click();
+$('fsSnd').onclick=()=>$('snd').click();
+$('fsNew').onclick=()=>$('new').click();
+// Number keypad for full-screen mode
+let fsLastInput=null;
+const fsInputs=['fsDir','fsDis','fsGridIn','fsKpLr','fsKpAd'];
+fsInputs.forEach(id=>{
+  const el=$(id);
+  if(!el)return;
+  el.addEventListener('click',()=>{
+    fsLastInput=el;
+    fsInputs.forEach(i=>{const x=$(i);if(x)x.style.outline=x===el?'2px solid var(--acc)':'none'});
+    // Open the keypad if it's closed
+    if($('fsKeypad').hidden){$('fsKeypad').hidden=false;$('fsKeyToggle').setAttribute('aria-pressed','true')}
+  });
+});
+$('fsKeyToggle').onclick=()=>{
+  const kp=$('fsKeypad');
+  kp.hidden=!kp.hidden;
+  $('fsKeyToggle').setAttribute('aria-pressed',!kp.hidden);
+};
+// Bottom bar and map button
+$('fsBinoBtn').onclick=()=>$('bino').click();
+$('fsMapBtn').onclick=()=>$('mapBtn').click();
+$('fsCompBtn').onclick=()=>{
+  const c=$('fsCompass');
+  c.hidden=!c.hidden;
+  if(!c.hidden)drawFSCompass();
+};
+$('fsCompClose').onclick=()=>$('fsCompass').hidden=true;
+function drawFSCompass(){
+  if($('fsCompass').hidden||!st)return;
+  const cv=$('fsCompCv'),cx=cv.getContext('2d'),w=cv.width,h=cv.height,cx0=w/2,cy0=h-55,r=48;
+  cx.clearRect(0,0,w,h);
+  // Sighting wire running up toward the center of the screen
+  cx.strokeStyle='rgba(200,196,160,.85)';cx.lineWidth=1.2;
+  cx.beginPath();cx.moveTo(cx0,8);cx.lineTo(cx0,cy0-r-6);cx.stroke();
+  // Small sight notch at the top of the wire
+  cx.strokeStyle='#ff7a1a';cx.lineWidth=2;
+  cx.beginPath();cx.moveTo(cx0-6,14);cx.lineTo(cx0,6);cx.lineTo(cx0+6,14);cx.stroke();
+  // Olive body under the dial
+  cx.fillStyle='#5c6b3e';
+  cx.beginPath();cx.roundRect(cx0-58,cy0-8,116,70,6);cx.fill();
+  // Clean dial — only major mils, large readable numbers
+  cx.beginPath();cx.arc(cx0,cy0,r-1,0,7);cx.fillStyle='#f9f6ef';cx.fill();
+  cx.strokeStyle='#222';cx.lineWidth=1.2;cx.stroke();
+  const facing=st.yaw;
+  cx.save();cx.translate(cx0,cy0);cx.rotate(-facing);
+  // Only every 800 mils (0, 800, 1600, 2400, 3200, 4000, 4800, 5600)
+  for(let m=0;m<6400;m+=800){
+    const a=(m/6400)*Math.PI*2-Math.PI/2;
+    cx.strokeStyle='#b02018';cx.lineWidth=1.4;
+    cx.beginPath();cx.moveTo(Math.cos(a)*(r-5),Math.sin(a)*(r-5));cx.lineTo(Math.cos(a)*(r-12),Math.sin(a)*(r-12));cx.stroke();
+    cx.fillStyle='#b02018';cx.font='700 10px Barlow,system-ui,sans-serif';cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillText(m===0?'N':String(m),Math.cos(a)*(r-20),Math.sin(a)*(r-20));
+  }
+  // Light ticks at 400
+  for(let m=400;m<6400;m+=800){
+    const a=(m/6400)*Math.PI*2-Math.PI/2;
+    cx.strokeStyle='#888';cx.lineWidth=0.7;
+    cx.beginPath();cx.moveTo(Math.cos(a)*(r-5),Math.sin(a)*(r-5));cx.lineTo(Math.cos(a)*(r-10),Math.sin(a)*(r-10));cx.stroke();
+  }
+  cx.fillStyle='#1a5a1a';cx.font='700 14px Barlow,system-ui,sans-serif';cx.textAlign='center';cx.textBaseline='middle';
+  cx.fillText('E',r-26,0);cx.fillText('W',-(r-26),0);
+  cx.restore();
+  // North needle (fixed, black with light tip)
+  cx.fillStyle='#1a1a1a';
+  cx.beginPath();cx.moveTo(cx0,cy0-r+8);cx.lineTo(cx0+4,cy0+1);cx.lineTo(cx0-4,cy0+1);cx.closePath();cx.fill();
+  cx.fillStyle='#e8e4d8';
+  cx.beginPath();cx.moveTo(cx0,cy0+r-10);cx.lineTo(cx0+3,cy0);cx.lineTo(cx0-3,cy0);cx.closePath();cx.fill();
+  cx.fillStyle='#666';cx.beginPath();cx.arc(cx0,cy0,3.5,0,7);cx.fill();cx.strokeStyle='#333';cx.stroke();
+  const mils=Math.round(((facing*3200/Math.PI)%6400+6400)%6400);
+  $('fsCompTxt').textContent=`Facing ${String(mils).padStart(4,'0')} mils`;
+  if(!$('fsCompass').hidden)requestAnimationFrame(drawFSCompass);
+}
+document.querySelectorAll('#fsKeypad button').forEach(b=>b.onclick=()=>{
+  const el=fsLastInput||$('fsDir');
+  if(!el)return;
+  const k=b.dataset.k;
+  if(k==='bk')el.value=el.value.slice(0,-1);
+  else if(k==='-'&&!el.value.includes('-'))el.value='-'+el.value.replace('-','');
+  else if(k!=='-')el.value+=k;
+  el.dispatchEvent(new Event('input'));
+  // Mirror into main form fields
+  if(el.id==='fsDir')$('dirIn').value=el.value;
+  if(el.id==='fsDis')$('disIn').value=el.value;
+  if(el.id==='fsGridIn')$('gridIn').value=el.value;
+  if(el.id==='fsKpLr')$('kpLr').value=el.value;
+  if(el.id==='fsKpAd')$('kpAd').value=el.value;
+});
+// Keep FS panels in sync when main UI updates
+const _ui=ui;ui=function(){_ui();if(document.body.classList.contains('fs'))syncFS()};
+$('snd').onclick=()=>{sound=!sound;audio();ui()};
+// Gyroscope look control
+let gyroOn=false,gyroSens=6,gyroLast=0;
+function onOrient(e){
+  if(!gyroOn||!st)return;
+  const now=performance.now();
+  const dt=Math.min(0.05,(now-(gyroLast||now))/1000);
+  gyroLast=now;
+  // In landscape: left/right edge tilt → yaw rate, toward/away → look rate
+  const land=window.innerWidth>window.innerHeight;
+  const yawTilt=land?(e.beta||0):(e.gamma||0);
+  // Deadzone so small jitter doesn't drift
+  const dz=4;
+  const s=(gyroSens||6)*0.015;
+  if(Math.abs(yawTilt)>dz)st.yaw-=Math.sign(yawTilt)*(Math.abs(yawTilt)-dz)*s*dt*60;
+}
+async function toggleGyro(){
+  if(!gyroOn){
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      try{
+        const perm=await DeviceOrientationEvent.requestPermission();
+        if(perm!=='granted'){say('sys','Gyro permission denied.');return}
+      }catch(e){say('sys','Gyro not available.');return}
+    }
+    gyroOn=true;
+    window.addEventListener('deviceorientation',onOrient);
+    $('gyro').textContent='Gyro on';
+    $('gyroSensWrap').style.display='flex';
+    if($('fsGyroSensWrap'))$('fsGyroSensWrap').style.display='flex';
+    say('sys','Gyro on. Tilt left/right edges to turn, tilt toward/away to look up/down.');
+  }else{
+    gyroOn=false;
+    window.removeEventListener('deviceorientation',onOrient);
+    $('gyro').textContent='Gyro off';
+    $('gyroSensWrap').style.display='none';
+    if($('fsGyroSensWrap'))$('fsGyroSensWrap').style.display='none';
+    say('sys','Gyro off.');
+  }
+  if($('fsGyro'))$('fsGyro').textContent=$('gyro').textContent;
+}
+$('gyro').onclick=toggleGyro;
+$('fsGyro').onclick=()=>$('gyro').click();
+$('gyroSens').oninput=()=>{gyroSens=+$('gyroSens').value;if($('fsGyroSens'))$('fsGyroSens').value=gyroSens};
+$('fsGyroSens').oninput=()=>{gyroSens=+$('fsGyroSens').value;$('gyroSens').value=gyroSens};
+const setTheme=v=>{document.body.dataset.theme=v;$('theme').value=v;try{localStorage.setItem('sp-theme',v)}catch(e){}};
+{let th='standard';try{th=localStorage.getItem('sp-theme')||'standard'}catch(e){}if(![...$('theme').options].some(o=>o.value===th))th='standard';setTheme(th)}
+$('theme').onchange=()=>setTheme($('theme').value);
+document.querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>{locMode=b.dataset.loc;ui();$(locMode==='grid'?'gridIn':locMode==='shift'?'kpLr':'dirIn').focus()});
+$('setKpPin').onclick=()=>{
+  audio();
+  if(!mapS.pin){say('sys','Drop a pin on the map first (tap the map).');return}
+  st.kp={x:mapS.pin.x,z:mapS.pin.z,name:'map pin'};
+  say('sys',`Known point set at grid ${gridOf(st.kp.x,st.kp.z)}.`);
+  ui();
+};
+$('setKpSplash').onclick=()=>{
+  audio();
+  const last=st.imp.filter(m=>m.landed).pop();
+  if(!last){say('sys','No spotting round has landed yet.');return}
+  st.kp={x:last.x,z:last.z,name:'last splash'};
+  say('sys',`Known point set at last splash, grid ${gridOf(st.kp.x,st.kp.z)}.`);
+  ui();
+};
+$('mapBtn').onclick=()=>{audio();setMap(!mapS.open)};$('mapClose').onclick=()=>setMap(false);
+$('mzIn').onclick=()=>zoomMap(1.5);$('mzOut').onclick=()=>zoomMap(1/1.5);
+mapc.addEventListener('pointerdown',e=>{const r=mapc.getBoundingClientRect();mapS.drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false,ox:r.left,oy:r.top};try{mapc.setPointerCapture(e.pointerId)}catch(_){}});
+mapc.addEventListener('pointermove',e=>{const d=mapS.drag;if(!d)return;
+  if(!d.moved&&Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>6)d.moved=true;
+  if(d.moved){mapS.cx-=(e.clientX-d.x)/mapS.sc;mapS.cz+=(e.clientY-d.y)/mapS.sc;d.x=e.clientX;d.y=e.clientY;drawMap()}});
+mapc.addEventListener('pointerup',e=>{const d=mapS.drag;mapS.drag=null;if(d&&!d.moved){mapS.pin=mapToWorld(e.clientX-d.ox,e.clientY-d.oy);drawMap()}});
+mapc.addEventListener('pointercancel',()=>{mapS.drag=null});
+mapc.addEventListener('wheel',e=>{e.preventDefault();const r=mapc.getBoundingClientRect();zoomMap(e.deltaY<0?1.25:1/1.25,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+new ResizeObserver(()=>drawMap()).observe($('mapWrap'));
+
+resize();
+const ro=new ResizeObserver(resize);ro.observe(cv);
+newMission();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

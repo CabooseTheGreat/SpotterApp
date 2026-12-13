@@ -1,0 +1,11 @@
+{
+  "name": "Spotter",
+  "short_name": "Spotter",
+  "description": "Artillery spotter training range",
+  "start_url": "Spotter_rev20.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1a1f14",
+  "theme_color": "#1a1f14",
+  "icons": []
+}
